@@ -47,7 +47,11 @@ def describe(frame, patch, offset):
     aligned = cv2.warpAffine(frame, transform, (size, size), borderMode=cv2.BORDER_REPLICATE)
     lab = cv2.cvtColor(aligned, cv2.COLOR_BGR2LAB).astype(np.float32)
     light = lab[:, :, 0]
-    grad = cv2.magnitude(cv2.Sobel(light, cv2.CV_32F, 1, 0), cv2.Sobel(light, cv2.CV_32F, 0, 1))
+    # Sobel tiene valores enteros aquí. La raíz en doble precisión evita variaciones
+    # del último bit observadas con la magnitud SIMD de OpenCV entre procesos.
+    dx = cv2.Sobel(light, cv2.CV_64F, 1, 0)
+    dy = cv2.Sobel(light, cv2.CV_64F, 0, 1)
+    grad = np.sqrt(dx * dx + dy * dy)
     count = size // patch
     blocks = lab.reshape(count, patch, count, patch, 3)
     gradient = grad.reshape(count, patch, count, patch)

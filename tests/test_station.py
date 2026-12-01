@@ -8,12 +8,14 @@ from collections import Counter
 from dataclasses import replace
 from pathlib import Path
 
+import cv2
 import numpy as np
 import pytest
 
 from inspection.data import Sample, check_splits, fitting_rows, manifest, write_image, write_manifest
 from inspection.evaluation import balance
 from inspection.model import independent, load
+from inspection.run import mask_iou
 from inspection.synthetic import render
 from inspection.vision import ACCEPT, INVALID, REJECT, REVIEW, decision, fuse, observe, read_recipe
 
@@ -70,6 +72,34 @@ def test_seed_variants_and_shortcut_controls():
         assert mask.any() and b.shape == a.shape and b.dtype == a.dtype
         assert np.array_equal(b[mask == 0], a[mask == 0])
         assert np.any(b[mask > 0] != a[mask > 0])
+
+
+def test_alignment_preserves_face_and_returns_map_to_camera(tmp_path):
+    from inspection.vision import project
+
+    recipe = read_recipe()
+    image, _ = render(921, 21, 0, "marca")
+    before = observe(image, recipe)
+    moved = cv2.warpAffine(
+        image, np.float32([[1, 0, 5], [0, 1, -3]]), (192, 192), borderMode=cv2.BORDER_REPLICATE
+    )
+    after = observe(moved, recipe)
+    assert before.stop is None and after.stop is None
+    np.testing.assert_allclose(np.subtract(after.offset, before.offset), (5, -3), atol=1e-5)
+    np.testing.assert_allclose(after.patches[4:-4, 4:-4], before.patches[4:-4, 4:-4], atol=0.01)
+    flipped = observe(cv2.flip(image, 0), recipe)
+    assert not np.allclose(flipped.patches[4:-4, 4:-4], before.patches[4:-4, 4:-4])
+    grid = np.zeros((24, 24), np.float32)
+    grid[8, 12] = 2
+    original = project(grid, before)
+    projected = project(grid, after)
+    y, x = np.where(original > 1)
+    yy, xx = np.where(projected > 1)
+    np.testing.assert_array_equal(xx, x + 5)
+    np.testing.assert_array_equal(yy, y - 3)
+    path = tmp_path / "mask.png"
+    write_image(path, (projected > 1).astype("uint8") * 255)
+    assert mask_iou(path, after, projected, 1, moved) == 1.0
 
 
 def test_partitions_and_held_out_groups(tmp_path):
@@ -145,6 +175,12 @@ def test_no_auto_and_no_denominator():
     report = balance([{"label": "conforme", "final": REVIEW, "final_reason": "limite"}], "final")
     assert report["coverage"] == {"n": 0, "d": 1, "rate": 0}
     assert report["escape"] == {"n": 0, "d": 0, "rate": None}
+
+
+def test_seed_reproduces_frozen_model_in_new_process(demo, tmp_path):
+    output = tmp_path / "repeat"
+    cli("train", "--manifest", demo / "dataset/manifest.csv", "--out", output)
+    assert load(output)[0]["model_id"] == load(demo / "model")[0]["model_id"]
 
 
 def test_own_photos_cli(tmp_path):

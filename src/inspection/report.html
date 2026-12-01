@@ -243,6 +243,8 @@
         font-size: 13px;
       }
       figure img {
+        width: 100%;
+        height: 100%;
         max-height: 100%;
         max-width: 100%;
         object-fit: contain;
@@ -426,10 +428,32 @@
         };
         $("filters").append(b);
       }
+      function explain(r) {
+        const reasons = {
+          area_px2: "Área exterior de la pieza",
+          hole_ratio: "Proporción entre el agujero y el contorno exterior",
+          solidity: "Solidez del contorno (área dividida por área convexa)",
+          anomalia_visible: "Desviación de apariencia en los parches",
+        };
+        const signal = reasons[r.final_reason.replace(/_limite$/, "")];
+        if (signal) return signal + (r.final === "REVISAR" ? " en la zona de revisión" : " fuera de tolerancia");
+        return {
+          dentro_de_receta: "La geometría y la apariencia cumplen la receta",
+          pieza_ausente: "Captura evaluable del soporte sin la pieza esperada",
+          archivo_ilegible: "No se pudo leer la fotografía",
+          resolucion_insuficiente: "La región de interés tiene resolución insuficiente",
+          fuera_de_posicion: "La pieza excede el desplazamiento permitido o toca el borde",
+          iluminacion: "Brillo medio o fracción de píxeles saturados fuera de rango",
+          desenfoque_o_soporte_sin_textura: "Contraste de enfoque insuficiente en la región de interés",
+          multiples_objetos: "Se detectó más de un objeto en el soporte",
+        }[r.final_reason] || pretty(r.final_reason);
+      }
+
       function show(r) {
         const c = $("case");
         c.replaceChildren();
         if (!r) {
+          delete c.dataset.inspection;
           c.append(el("p", "Sin capturas con este filtro."));
           return;
         }
@@ -461,7 +485,7 @@
         c.append(v);
         const d = el("div", "", "reason");
         d.append(
-          el("b", "Regla aplicada · " + pretty(r.final_reason)),
+          el("b", explain(r)),
           el(
             "p",
             "Geometría " +
@@ -469,7 +493,7 @@
               " · Anomalía " +
               num(r.anomaly_score) +
               " · Referencia " +
-              (r.label || "sin etiqueta"),
+              (r.label || "sin etiqueta") + " · Regla " + pretty(r.final_reason),
           ),
           el(
             "p",
@@ -497,7 +521,7 @@
           const b = el("button", "", "item");
           b.setAttribute("aria-current", String(r === selected));
           b.append(
-            el("span", r.piece || r.capture),
+            el("span", r.piece ? r.piece + " · " + r.capture : r.capture),
             el("span", pretty(r.final), "badge " + r.final),
           );
           b.onclick = () => {
