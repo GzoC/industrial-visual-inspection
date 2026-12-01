@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools==80.9.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "industrial-visual-inspection"
+version = "0.1.0"
+description = "Inspección local y trazable de tuercas metálicas con OpenCV"
+requires-python = ">=3.11,<3.14"
+dependencies = ["numpy==2.2.6", "opencv-python-headless==4.12.0.88"]
+
+[project.scripts]
+ivi = "inspection.cli:main"
+
+[tool.setuptools.package-data]
+inspection = ["*.json", "*.html"]
+
+[tool.ruff]
+line-length = 104
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

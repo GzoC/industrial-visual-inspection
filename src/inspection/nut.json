@@ -1,0 +1,20 @@
+{
+  "id": "tuerca-hex-fondo-oscuro",
+  "version": "1.0",
+  "roi": [0.0, 0.0, 1.0, 1.0],
+  "resolution": 192,
+  "foreground_delta": 34,
+  "polarity": "bright",
+  "min_mean": 15,
+  "max_mean": 238,
+  "max_clipped": 0.55,
+  "min_focus": 75,
+  "absence_area_fraction": 0.012,
+  "max_offset_px": 21,
+  "max_objects": 1,
+  "patch_px": 8,
+  "geometry_scale_floor": [65, 0.008, 0.006],
+  "geometry_quantiles": [0.85, 1.0],
+  "anomaly_quantiles": [0.85, 1.0],
+  "reject_margin": 1.25
+}
