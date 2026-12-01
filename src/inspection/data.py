@@ -1,0 +1,167 @@
+"""Adquisición y procedencia. La inferencia sólo recibe los píxeles."""
+import csv
+import hashlib
+import random
+from dataclasses import asdict, dataclass, fields, replace
+from datetime import datetime
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+EXTENSIONS = {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".webp"}
+LABELS = {"conforme", "defectuosa", "sin_pieza"}
+SPLITS = {"train", "cal", "test", "shift"}
+
+
+@dataclass(frozen=True)
+class Sample:
+    path: Path
+    label: str = ""
+    piece: str = ""
+    lot: str = ""
+    session: str = ""
+    mask: Path | None = None
+    split: str = ""
+    condition: str = ""
+    defect: str = ""
+    captured_at: str = ""
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def decode(data, flag=cv2.IMREAD_COLOR):
+    if not data:
+        return None
+    try:
+        return cv2.imdecode(np.frombuffer(data, np.uint8), flag)
+    except cv2.error:
+        return None
+
+
+def folder(path, label=""):
+    result = [Sample(p.resolve(), label) for p in sorted(path.iterdir())
+              if p.is_file() and p.suffix.lower() in EXTENSIONS]
+    if not result:
+        raise ValueError(f"Carpeta sin fotografías compatibles: {path}")
+    return result
+
+
+def manifest(path):
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream)
+        if not {"path", "label"} <= set(reader.fieldnames or []):
+            raise ValueError("El manifiesto requiere path y label")
+        result = []
+        for line, row in enumerate(reader, 2):
+            values = {field.name: (row.get(field.name) or "").strip() for field in fields(Sample)}
+            if not values["path"] or values["label"] not in LABELS:
+                raise ValueError(f"Ruta o etiqueta inválida en fila {line}")
+            if values["split"] and values["split"] not in SPLITS:
+                raise ValueError(f"Partición inválida en fila {line}")
+            if values["captured_at"] and datetime.fromisoformat(values["captured_at"]).tzinfo is None:
+                raise ValueError(f"captured_at requiere zona horaria en fila {line}")
+            values["path"] = (path.parent / values["path"]).resolve()
+            values["mask"] = (path.parent / values["mask"]).resolve() if values["mask"] else None
+            result.append(Sample(**values))
+    if not result:
+        raise ValueError("Manifiesto vacío")
+    return result
+
+
+def write_manifest(path, rows):
+    import os
+
+    with path.open("x", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(stream, fieldnames=[f.name for f in fields(Sample)])
+        writer.writeheader()
+        for row in rows:
+            values = asdict(row)
+            for key in ("path", "mask"):
+                if values[key]:
+                    try:
+                        values[key] = Path(os.path.relpath(values[key], path.parent)).as_posix()
+                    except ValueError:  # Distintos volúmenes en Windows.
+                        values[key] = str(values[key])
+            writer.writerow(values)
+
+
+def check_splits(rows, group_by=""):
+    """Verifica piezas y, opcionalmente, lotes/sesiones además de las rutas."""
+    seen_paths = set()
+    groups = {}
+    for row in rows:
+        if row.path in seen_paths:
+            raise ValueError(f"Ruta repetida: {row.path.name}")
+        seen_paths.add(row.path)
+        for key in filter(None, ("piece", group_by)):
+            value = getattr(row, key)
+            if key == group_by and not value:
+                raise ValueError(f"Falta {key} para reservar grupos")
+            if value and row.split:
+                if groups.setdefault((key, value), row.split) != row.split:
+                    raise ValueError(f"Fuga entre particiones: {key}={value}")
+
+
+def fitting_rows(rows, group_by="", seed=1729):
+    check_splits(rows, group_by)
+    if any(r.split for r in rows):
+        if any(not r.split for r in rows):
+            raise ValueError("Faltan particiones en el manifiesto")
+        selected = [r for r in rows if r.split in {"train", "cal"}]
+    else:
+        # Componentes conexas: dos vistas pueden unir lotes o sesiones.
+        parent = list(range(len(rows)))
+
+        def root(i):
+            while i != parent[i]:
+                parent[i] = parent[parent[i]]
+                i = parent[i]
+            return i
+
+        first = {}
+        for i, row in enumerate(rows):
+            for field in filter(None, ("piece", group_by)):
+                value = getattr(row, field)
+                if value:
+                    parent[root(i)] = root(first.setdefault((field, value), i))
+        groups = sorted({root(i) for i in range(len(rows))})
+        if len(groups) < 2:
+            raise ValueError("Se requieren grupos independientes para entrenar y calibrar")
+        random.Random(seed).shuffle(groups)
+        cal = set(groups[:max(1, round(len(groups) * 0.25))])
+        selected = [replace(r, split="cal" if root(i) in cal else "train") for i, r in enumerate(rows)]
+    if any(r.label != "conforme" for r in selected):
+        raise ValueError("Entrenamiento y calibración requieren únicamente piezas conformes")
+    if any(sum(r.split == split for r in selected) < 2 for split in ("train", "cal")):
+        raise ValueError("Se requieren al menos dos capturas en train y dos en cal")
+    return selected
+
+
+def new_output(path, sources=(), input_dirs=()):
+    path = path.resolve()
+    if any(path.is_relative_to(d.resolve()) for d in input_dirs):
+        raise ValueError("La salida debe estar fuera de las carpetas de entrada")
+    if any(path == p.resolve() or p.resolve().is_relative_to(path) for p in sources if p):
+        raise ValueError("La salida contiene originales")
+    path.mkdir(parents=True, exist_ok=False)
+    return path
+
+
+def mvtec(root):
+    train = fitting_rows(folder(root / "train" / "good", "conforme"))
+    rows = list(train)
+    for category in sorted((root / "test").iterdir()):
+        if not category.is_dir():
+            continue
+        good = category.name == "good"
+        for row in folder(category, "conforme" if good else "defectuosa"):
+            mask = None if good else root / "ground_truth" / category.name / (row.path.stem + "_mask.png")
+            if mask and not mask.is_file():
+                raise ValueError(f"Falta máscara oficial: {mask}")
+            rows.append(replace(row, split="test", defect="" if good else category.name, mask=mask))
+    if len(rows) == len(train):
+        raise ValueError("Test oficial vacío")
+    return rows
