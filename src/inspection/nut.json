@@ -1,6 +1,13 @@
 {
   "id": "tuerca-hex-fondo-oscuro",
   "version": "1.0",
+  "setup": {
+    "view": "cenital, una tuerca, misma cara, fondo mate con textura de enfoque",
+    "alignment": "solo traslacion",
+    "nominal_rotation_deg": [-4, 4],
+    "synthetic_outer_radius_px": [52, 55],
+    "synthetic_hole_radius_px": [18, 20]
+  },
   "roi": [0.0, 0.0, 1.0, 1.0],
   "resolution": 192,
   "foreground_delta": 34,

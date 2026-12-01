@@ -1,21 +1,14 @@
 """Banco óptico simulado. La identidad y la partición preceden a las vistas."""
+
 import hashlib
 from pathlib import Path
 
 import cv2
 import numpy as np
 
-from .data import Sample, write_manifest
+from .data import Sample, write_image, write_manifest
 
 N = 192
-
-
-def write_image(path, image):
-    success, encoded = cv2.imencode(path.suffix, image)
-    if not success:
-        raise OSError(f"No se pudo codificar {path}")
-    with path.open("xb") as stream:
-        stream.write(encoded.tobytes())
 
 
 def render(seed, identity, view, defect="", condition="nominal", shift=False):
@@ -70,8 +63,12 @@ def generate(out: Path, seed):
     identity = 0
     nominal = [("", "nominal")] * 12 + [("muesca", "nominal")] * 7 + [("marca", "nominal")] * 7
     incidents = [("", c) for c in ("vacia", "desenfoque", "sobreexpuesta", "desplazada")]
-    for split, plan in [("train", [("", "nominal")] * 32), ("cal", [("", "nominal")] * 18),
-                        ("test", nominal + incidents), ("shift", nominal + incidents)]:
+    for split, plan in [
+        ("train", [("", "nominal")] * 32),
+        ("cal", [("", "nominal")] * 18),
+        ("test", nominal + incidents),
+        ("shift", nominal + incidents),
+    ]:
         for defect, condition in plan:
             identity += 1
             for view in range(2):
@@ -83,9 +80,22 @@ def generate(out: Path, seed):
                 if defect:
                     mask_path = out / "masks" / path.name
                     write_image(mask_path, mask)
-                label = "sin_pieza" if condition == "vacia" else ("defectuosa" if defect else "conforme")
+                label = (
+                    "sin_pieza" if condition == "vacia" else ("defectuosa" if defect else "conforme")
+                )
                 condition_name = ("luz_oblicua_" if split == "shift" else "") + condition
-                rows.append(Sample(path.resolve(), label, f"S{identity:04}", f"sint-{split}", split,
-                                   mask_path, split, condition_name, defect))
+                rows.append(
+                    Sample(
+                        path.resolve(),
+                        label,
+                        f"S{identity:04}",
+                        f"sint-{split}",
+                        split,
+                        mask_path,
+                        split,
+                        condition_name,
+                        defect,
+                    )
+                )
     write_manifest(out / "manifest.csv", rows)
     return rows

@@ -1,6 +1,8 @@
 """Adquisición y procedencia. La inferencia sólo recibe los píxeles."""
+
 import csv
 import hashlib
+import os
 import random
 from dataclasses import asdict, dataclass, fields, replace
 from datetime import datetime
@@ -32,6 +34,14 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def write_image(path, image):
+    success, encoded = cv2.imencode(path.suffix, image)
+    if not success:
+        raise OSError(f"No se pudo codificar {path}")
+    with path.open("xb") as stream:
+        stream.write(encoded.tobytes())
+
+
 def decode(data, flag=cv2.IMREAD_COLOR):
     if not data:
         return None
@@ -42,8 +52,11 @@ def decode(data, flag=cv2.IMREAD_COLOR):
 
 
 def folder(path, label=""):
-    result = [Sample(p.resolve(), label) for p in sorted(path.iterdir())
-              if p.is_file() and p.suffix.lower() in EXTENSIONS]
+    result = [
+        Sample(p.resolve(), label)
+        for p in sorted(path.iterdir())
+        if p.is_file() and p.suffix.lower() in EXTENSIONS
+    ]
     if not result:
         raise ValueError(f"Carpeta sin fotografías compatibles: {path}")
     return result
@@ -72,8 +85,6 @@ def manifest(path):
 
 
 def write_manifest(path, rows):
-    import os
-
     with path.open("x", newline="", encoding="utf-8") as stream:
         writer = csv.DictWriter(stream, fieldnames=[f.name for f in fields(Sample)])
         writer.writeheader()
@@ -90,6 +101,8 @@ def write_manifest(path, rows):
 
 def check_splits(rows, group_by=""):
     """Verifica piezas y, opcionalmente, lotes/sesiones además de las rutas."""
+    if any(r.split for r in rows) and any(not r.split for r in rows):
+        raise ValueError("Faltan particiones en el manifiesto")
     seen_paths = set()
     groups = {}
     for row in rows:
@@ -108,8 +121,6 @@ def check_splits(rows, group_by=""):
 def fitting_rows(rows, group_by="", seed=1729):
     check_splits(rows, group_by)
     if any(r.split for r in rows):
-        if any(not r.split for r in rows):
-            raise ValueError("Faltan particiones en el manifiesto")
         selected = [r for r in rows if r.split in {"train", "cal"}]
     else:
         # Componentes conexas: dos vistas pueden unir lotes o sesiones.
@@ -131,7 +142,7 @@ def fitting_rows(rows, group_by="", seed=1729):
         if len(groups) < 2:
             raise ValueError("Se requieren grupos independientes para entrenar y calibrar")
         random.Random(seed).shuffle(groups)
-        cal = set(groups[:max(1, round(len(groups) * 0.25))])
+        cal = set(groups[: max(1, round(len(groups) * 0.25))])
         selected = [replace(r, split="cal" if root(i) in cal else "train") for i, r in enumerate(rows)]
     if any(r.label != "conforme" for r in selected):
         raise ValueError("Entrenamiento y calibración requieren únicamente piezas conformes")
@@ -158,7 +169,9 @@ def mvtec(root):
             continue
         good = category.name == "good"
         for row in folder(category, "conforme" if good else "defectuosa"):
-            mask = None if good else root / "ground_truth" / category.name / (row.path.stem + "_mask.png")
+            mask = (
+                None if good else root / "ground_truth" / category.name / (row.path.stem + "_mask.png")
+            )
             if mask and not mask.is_file():
                 raise ValueError(f"Falta máscara oficial: {mask}")
             rows.append(replace(row, split="test", defect="" if good else category.name, mask=mask))

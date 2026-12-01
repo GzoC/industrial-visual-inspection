@@ -1,4 +1,5 @@
 """Comandos públicos de la estación."""
+
 import argparse
 import json
 import sys
@@ -69,8 +70,6 @@ def validate(rows, group):
 
 def evaluate(rows, model, out, split, source, model_dir):
     check_splits(rows, model[0]["group_by"])
-    if any(r.split for r in rows) and any(not r.split for r in rows):
-        raise ValueError("Faltan particiones en el manifiesto")
     selected = [r for r in rows if r.split == split] if any(r.split for r in rows) else rows
     independent(selected, model[0])
     return run_batch(selected, model, out, source, [model_dir])
@@ -94,6 +93,11 @@ def execute(args):
         write_manifest(out / "manifest.csv", rows)
         recipe = read_recipe()
         recipe.update(id="mvtec-metal-nut", polarity="dark")
+        recipe["setup"] = {
+            "view": "metal_nut, cenital",
+            "alignment": "solo traslacion",
+            "status": "receta inicial, verificar con train/good",
+        }
         (out / "recipe.json").write_text(json.dumps(recipe, indent=2), encoding="utf-8")
         print(out / "manifest.csv")
         return
@@ -109,7 +113,9 @@ def execute(args):
     if args.command == "inspect":
         run_batch(folder(args.input), model, args.out, "Carpeta sin etiquetas", [args.model])
     else:
-        evaluate(manifest(args.manifest), model, args.out, args.split, "Manifiesto etiquetado", args.model)
+        evaluate(
+            manifest(args.manifest), model, args.out, args.split, "Manifiesto etiquetado", args.model
+        )
     print(args.out.resolve() / "report.html")
 
 

@@ -1,0 +1,29 @@
+name: Inspección CPU
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  station:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-latest, python: "3.11"}
+          - {os: ubuntu-latest, python: "3.12"}
+          - {os: windows-latest, python: "3.12"}
+          - {os: windows-latest, python: "3.13"}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - run: python -m pip install . -r requirements-dev.txt
+      - run: ruff check .
+      - run: python -m pytest -q
+      - run: ivi demo --out runs/demo
+      - run: ivi validate-data --manifest runs/demo/dataset/manifest.csv
+      - run: ivi evaluate --manifest runs/demo/dataset/manifest.csv --model runs/demo/model --out runs/replay
+      - run: python examples/count_events.py runs/demo/test/events.jsonl

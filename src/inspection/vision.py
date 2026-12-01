@@ -1,4 +1,5 @@
 """Preprocesamiento fijo en píxeles, metrología y descriptores locales en CPU."""
+
 import json
 from dataclasses import dataclass
 from pathlib import Path
@@ -64,30 +65,45 @@ def observe(image, r):
         return Observation(None, None, {"roi_side_px": int(side)}, (INVALID, "resolucion_insuficiente"))
     x0 += (x1 - x0 - side) // 2
     y0 += (y1 - y0 - side) // 2
-    frame = cv2.resize(image[y0:y0 + side, x0:x0 + side], (n, n), interpolation=cv2.INTER_AREA)
+    frame = cv2.resize(image[y0 : y0 + side, x0 : x0 + side], (n, n), interpolation=cv2.INTER_AREA)
     gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
     mean = float(gray.mean())
     clipped = float(np.mean((gray < 4) | (gray > 251)))
     focus = float(cv2.Laplacian(gray, cv2.CV_32F).var())
-    obs = Observation(frame, frame.copy(), {"mean": mean, "clipped": clipped, "focus": focus,
-                                            "crop_xy_side": [int(x0), int(y0), int(side)]})
+    obs = Observation(
+        frame,
+        frame.copy(),
+        {
+            "mean": mean,
+            "clipped": clipped,
+            "focus": focus,
+            "crop_xy_side": [int(x0), int(y0), int(side)],
+        },
+    )
     if mean < r["min_mean"] or mean > r["max_mean"] or clipped >= r["max_clipped"]:
         obs.stop = INVALID, "iluminacion"
         return obs
     if focus < r["min_focus"]:
         obs.stop = INVALID, "desenfoque_o_soporte_sin_textura"
         return obs
-    bg = np.median(np.concatenate([gray[:4].ravel(), gray[-4:].ravel(), gray[:, :4].ravel(),
-                                   gray[:, -4:].ravel()]))
+    bg = np.median(
+        np.concatenate([gray[:4].ravel(), gray[-4:].ravel(), gray[:, :4].ravel(), gray[:, -4:].ravel()])
+    )
     diff = gray.astype(float) - bg
     if r["polarity"] == "dark":
         diff = -diff
     mask = (diff > r["foreground_delta"]).astype("uint8")
     contours, hierarchy = cv2.findContours(mask, cv2.RETR_TREE, cv2.CHAIN_APPROX_SIMPLE)
     min_area = n * n * r["absence_area_fraction"]
-    outer = sorted((i for i, c in enumerate(contours)
-                    if hierarchy[0, i, 3] == -1 and cv2.contourArea(c) >= min_area),
-                   key=lambda i: cv2.contourArea(contours[i]), reverse=True)
+    outer = sorted(
+        (
+            i
+            for i, c in enumerate(contours)
+            if hierarchy[0, i, 3] == -1 and cv2.contourArea(c) >= min_area
+        ),
+        key=lambda i: cv2.contourArea(contours[i]),
+        reverse=True,
+    )
     obs.measures["objects"] = len(outer)
     if not outer:
         obs.stop = REJECT, "pieza_ausente"
@@ -104,8 +120,11 @@ def observe(image, r):
     cx, cy = moments["m10"] / moments["m00"], moments["m01"] / moments["m00"]
     obs.offset = cx - n / 2, cy - n / 2
     distance = float(np.hypot(*obs.offset))
-    hole = max((i for i in range(len(contours)) if hierarchy[0, i, 3] == idx),
-               key=lambda i: cv2.contourArea(contours[i]), default=None)
+    hole = max(
+        (i for i in range(len(contours)) if hierarchy[0, i, 3] == idx),
+        key=lambda i: cv2.contourArea(contours[i]),
+        default=None,
+    )
     area = cv2.contourArea(contour)
     ratio = cv2.contourArea(contours[hole]) / area if hole is not None else 0.0
     solidity = area / cv2.contourArea(hull)
@@ -115,10 +134,19 @@ def observe(image, r):
     cv2.polylines(obs.overlay, [hull], True, (135, 86, 235), 1)
     cv2.line(obs.overlay, (n // 2, n // 2), (round(cx), round(cy)), (20, 180, 255), 2)
     cv2.drawMarker(obs.overlay, (round(cx), round(cy)), (40, 255, 140), cv2.MARKER_CROSS, 9, 1)
-    for i, msg in enumerate([f"A {area:.0f}  H/A {ratio:.3f}",
-                             f"S {solidity:.3f}  d {distance:.1f}px"]):
-        cv2.putText(obs.overlay, msg, (3, n - 18 + i * 13), cv2.FONT_HERSHEY_SIMPLEX, 0.37,
-                    (245, 255, 230), 1, cv2.LINE_AA)
+    for i, msg in enumerate(
+        [f"A {area:.0f}  H/A {ratio:.3f}", f"S {solidity:.3f}  d {distance:.1f}px"]
+    ):
+        cv2.putText(
+            obs.overlay,
+            msg,
+            (3, n - 18 + i * 13),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.37,
+            (245, 255, 230),
+            1,
+            cv2.LINE_AA,
+        )
     x, y, width, height = cv2.boundingRect(contour)
     if distance > r["max_offset_px"] or min(x, y) == 0 or max(x + width, y + height) >= n:
         obs.stop = REVIEW, "fuera_de_posicion"
@@ -134,7 +162,7 @@ def geometry(obs):
 def scores(obs, arrays):
     z = np.abs(geometry(obs) - arrays["geom_center"]) / arrays["geom_scale"]
     deviations = (obs.patches - arrays["local_center"]) / arrays["local_scale"]
-    grid = np.sqrt(np.mean(deviations ** 2, axis=2))
+    grid = np.sqrt(np.mean(deviations**2, axis=2))
     # Máximo sobre parches de la pieza y su contorno, definido con los datos de train.
     grid = np.where(arrays["support"], grid, 0)
     return float(z.max()), FEATURES[int(z.argmax())], float(grid.max()), grid

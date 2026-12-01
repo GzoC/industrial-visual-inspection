@@ -1,4 +1,5 @@
 """Filas de trazabilidad y evidencia asociada a cada disparo."""
+
 import csv
 import json
 import os
@@ -11,9 +12,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from .data import decode, digest, new_output
+from .data import decode, digest, new_output, write_image
 from .evaluation import summarize
-from .synthetic import write_image
 from .vision import decision, fuse, observe, project, scores
 
 
@@ -30,7 +30,9 @@ def mask_iou(path, obs, field, cutoff, image):
     # Evalúa en todo el campo de la máscara original; fuera de la ROI la predicción vale cero.
     x, y, side = obs.measures["crop_xy_side"]
     pred = np.zeros_like(mask, dtype=bool)
-    pred[y:y + side, x:x + side] = cv2.resize(field, (side, side), interpolation=cv2.INTER_NEAREST) >= cutoff
+    pred[y : y + side, x : x + side] = (
+        cv2.resize(field, (side, side), interpolation=cv2.INTER_NEAREST) >= cutoff
+    )
     truth = mask > 0
     union = np.count_nonzero(truth | pred)
     return np.count_nonzero(truth & pred) / union if union else None
@@ -75,22 +77,70 @@ def capture(sample, model, out, index, source):
     if image is not None and max(image.shape[:2]) > 960:
         k = 960 / max(image.shape[:2])
         preview = cv2.resize(image, None, fx=k, fy=k, interpolation=cv2.INTER_AREA)
-    iou = mask_iou(sample.mask, obs, field, limits["anomaly"][1], image) if sample.mask and image is not None else None
+    iou = (
+        mask_iou(sample.mask, obs, field, limits["anomaly"][1], image)
+        if sample.mask and image is not None
+        else None
+    )
     return {
-        "schema": 1, "inspection_id": str(uuid.uuid4()), "capture": sample.path.name,
-        "sha256": digest(raw) if raw else "", "piece": sample.piece, "lot": sample.lot,
-        "session": sample.session, "source": source, "captured_at": sample.captured_at,
+        "schema": 1,
+        "inspection_id": str(uuid.uuid4()),
+        "capture": sample.path.name,
+        "sha256": digest(raw) if raw else "",
+        "piece": sample.piece,
+        "lot": sample.lot,
+        "session": sample.session,
+        "source": source,
+        "captured_at": sample.captured_at,
         "capture_clock": "manifest" if sample.captured_at else "desconocido",
-        "processed_at": stamp, "process_clock": "sistema_UTC", "recipe": r["id"], "recipe_version": r["version"],
-        "model_id": meta["model_id"], "split": sample.split, "label": sample.label,
-        "condition": sample.condition, "defect": sample.defect, "classic": classic[0],
-        "classic_reason": classic[1], "anomaly": anomaly[0], "anomaly_reason": anomaly[1],
-        "final": final[0], "final_reason": final[1], "geometry_score": g, "anomaly_score": a,
-        "measures": obs.measures, "thresholds": limits, "original": save("original", preview),
-        "overlay": save("geometry", obs.overlay), "heatmap": save("anomaly", heat),
-        "mask_supplied": sample.mask is not None, "mask_iou": iou,
-        "ms": {k: round(1000 * t, 4) for k, t in {"decode": decoded - tick, "observe": measured - decoded,
-               "decide": decided - measured, "total": decided - tick}.items()},
+        "processed_at": stamp,
+        "process_clock": "sistema_UTC",
+        "recipe": r["id"],
+        "recipe_version": r["version"],
+        "model_id": meta["model_id"],
+        "split": sample.split,
+        "label": sample.label,
+        "condition": sample.condition,
+        "defect": sample.defect,
+        "classic": classic[0],
+        "classic_reason": classic[1],
+        "anomaly": anomaly[0],
+        "anomaly_reason": anomaly[1],
+        "final": final[0],
+        "final_reason": final[1],
+        "geometry_score": g,
+        "anomaly_score": a,
+        "measures": obs.measures,
+        "thresholds": limits,
+        "capture_limits": {
+            key: r[key]
+            for key in (
+                "resolution",
+                "min_mean",
+                "max_mean",
+                "max_clipped",
+                "min_focus",
+                "polarity",
+                "foreground_delta",
+                "absence_area_fraction",
+                "max_objects",
+                "max_offset_px",
+            )
+        },
+        "original": save("original", preview),
+        "overlay": save("geometry", obs.overlay),
+        "heatmap": save("anomaly", heat),
+        "mask_supplied": sample.mask is not None,
+        "mask_iou": iou,
+        "ms": {
+            k: round(1000 * t, 4)
+            for k, t in {
+                "decode": decoded - tick,
+                "observe": measured - decoded,
+                "decide": decided - measured,
+                "total": decided - tick,
+            }.items()
+        },
     }
 
 
@@ -99,12 +149,18 @@ def export(rows, out, summary):
         writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
         writer.writeheader()
         for row in rows:
-            writer.writerow({k: json.dumps(v, ensure_ascii=False) if isinstance(v, (dict, bool)) else v
-                             for k, v in row.items()})
+            writer.writerow(
+                {
+                    k: json.dumps(v, ensure_ascii=False) if isinstance(v, (dict, bool)) else v
+                    for k, v in row.items()
+                }
+            )
     with (out / "events.jsonl").open("x", encoding="utf-8") as stream:
         for row in rows:
             stream.write(json.dumps(row, ensure_ascii=False) + "\n")
-    (out / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+    (out / "summary.json").write_text(
+        json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
     template = Path(__file__).with_name("report.html").read_text(encoding="utf-8")
     payload = json.dumps({"rows": rows, "summary": summary}, ensure_ascii=False).replace("<", "\\u003c")
     (out / "report.html").write_text(template.replace("__PAYLOAD__", payload), encoding="utf-8")
@@ -118,11 +174,21 @@ def run_batch(samples, model, out, source, protected=()):
     (out / "evidence").mkdir()
     rows = [capture(sample, model, out, i, source) for i, sample in enumerate(samples)]
     meta = model[0]
-    context = {"source": source, "hardware": platform.processor() or platform.machine(),
-               "machine": platform.machine(), "os": platform.platform(), "cpu_logical": os.cpu_count(),
-               "opencv": cv2.__version__, "opencv_threads": cv2.getNumThreads(), "recipe": meta["recipe"],
-               "model_id": meta["model_id"], "thresholds": meta["thresholds"],
-               "fit": meta["fit"], "group_by": meta["group_by"], "seed": meta["seed"]}
+    context = {
+        "source": source,
+        "hardware": platform.processor() or platform.machine(),
+        "machine": platform.machine(),
+        "os": platform.platform(),
+        "cpu_logical": os.cpu_count(),
+        "opencv": cv2.__version__,
+        "opencv_threads": cv2.getNumThreads(),
+        "recipe": meta["recipe"],
+        "model_id": meta["model_id"],
+        "thresholds": meta["thresholds"],
+        "fit": meta["fit"],
+        "group_by": meta["group_by"],
+        "seed": meta["seed"],
+    }
     summary = summarize(rows, context)
     export(rows, out, summary)
     return summary
