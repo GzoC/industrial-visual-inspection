@@ -170,9 +170,11 @@
         max-height: 275px;
         overflow: auto;
         display: grid;
+        grid-template-columns: minmax(0, 1fr);
         gap: 3px;
       }
       .item {
+        min-width: 0;
         padding: 6px 8px;
         display: flex;
         align-items: center;
@@ -185,6 +187,7 @@
         border-color: #198776;
       }
       .item span:first-child {
+        min-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
