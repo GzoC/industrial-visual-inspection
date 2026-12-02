@@ -1,4 +1,6 @@
-# Ensayo sintético reproducible
+# Ensayo histórico G1 · semilla 1729
+
+Código del histórico en el commit auditado `d6e68a4b48762db38584381903444412017aac3f`, receta 1.0 y generador original G1 (sin campo de versión en el artefacto). El ZIP y la captura de esta publicación histórica se conservan. [Resultados posteriores con el generador G2](AUDITORIA.md)
 
 La unidad del balance es **una captura**. Las dos vistas de una misma identidad pueden correlacionarse. La decisión nominal combinada aceptó 7 de 28 defectuosas y rechazó 0 de 30 conformes. Se conservan todos los disparos, incluidos dos del soporte vacío. Al descomprimir el archivo de evidencia, `test/report.html` y `shift/report.html` permiten abrir cada evento y contrastarlo con los archivos CSV y JSONL. [Evidencia de los dos ensayos](evidence/demo-sintetica.zip)
 

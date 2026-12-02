@@ -32,7 +32,11 @@ Los tres métodos comparten las reglas 1–6 porque pertenecen a la estación. A
 
 **Calibración.** Los umbrales de revisión son los percentiles 85 de las puntuaciones conformes de `cal`. Los de rechazo son los máximos de calibración multiplicados por un margen predefinido de 1,25, con suelos numéricos para muestras idénticas. Geometría y apariencia se calibran por separado. Igualar el umbral entra en el estado de mayor severidad. La calibración conforme caracteriza la distribución de puntuaciones buenas y la derivación esperable en condiciones parecidas. Medir escapes exige defectuosas independientes. Un nuevo ajuste requiere otro ensayo reservado.
 
-**Mapa.** Cada celda del mapa se devuelve a la posición de cámara y se superpone con una escala común al lote. Para IoU se usa `puntuación local >= umbral de rechazo de anomalías`, expansión por vecino más próximo y predicción cero fuera de la ROI. IoU es intersección/unión en el plano de la máscara original. Se publica la media por captura con máscara y mapa, junto con el número de máscaras disponibles y puntuadas. Si faltan máscara, mapa o unión, el valor queda vacío. En esta demo el mapa umbralizado obtuvo IoU media 0,00. El mapa de intensidad es una ayuda visual para el revisor.
+**Mapa.** Cada celda del mapa se devuelve a la posición de cámara y se superpone con una escala común al lote. Para IoU se usa `puntuación local >= umbral de rechazo de anomalías`, expansión por vecino más próximo y predicción cero fuera de la ROI. IoU es intersección/unión en el plano de la máscara original. Se publica la media por captura con máscara y mapa, junto con el número de máscaras disponibles y puntuadas. Si faltan máscara, mapa o unión, el valor queda vacío. En el ensayo histórico G1 el mapa umbralizado obtuvo IoU media 0,00. El mapa de intensidad es una ayuda visual para el revisor.
+
+**Receta 1.1 de superficie.** El candidato conserva la geometría y los parches. Calcula el cierre morfológico menos la intensidad en gris con un disco de 11 px. Excluye exterior, agujero y la franja erosionada de borde. Escala la respuesta para igualar la mediana de los máximos de los parches y del contraste en entrenamiento conforme. El máximo de los dos mapas forma la señal de apariencia. Revisión y rechazo se calibran sobre capturas conformes separadas. El umbral de rechazo se aplica también al mapa para obtener la máscara binaria. [Ensayo y artefactos](AUDITORIA.md)
+
+**Validación y escritura.** La estación comprueba rangos, tipos, orden y finitud antes del ajuste. Hay tres escalas geométricas positivas. La carga del modelo valida la receta, dimensiones de rejilla, soporte, escalas, umbrales y firma de contenido. Los exportadores exigen JSON finito. Los lotes se escriben en un directorio hermano y se publican al completar los archivos. Los resultados existentes están protegidos.
 
 ## Evento v1 y relación con los archivos
 
@@ -40,7 +44,7 @@ Los tres métodos comparten las reglas 1–6 porque pertenecen a la estación. A
 
 | Campos | Significado |
 |---|---|
-| `schema, inspection_id, capture, sha256` | Versión del evento, UUID de la inspección, nombre de origen y huella de los bytes. Reinspeccionar genera un UUID nuevo. |
+| `schema, inspection_id, capture, sha256, pixel_sha256` | Versión del evento, UUID de la inspección, nombre de origen y huellas de archivo y píxeles decodificados. Reinspeccionar genera un UUID nuevo. |
 | `piece, lot, session, source, split` | Identificadores aportados, procedencia y partición. En carpetas sin manifiesto se conservan vacíos los identificadores desconocidos. |
 | `captured_at, capture_clock` | Hora ISO 8601 con zona si el manifiesto la aporta. Por defecto quedan fecha vacía y origen `desconocido`. |
 | `processed_at, process_clock` | Inicio del procesamiento, reloj del sistema en UTC. |

@@ -32,7 +32,11 @@ def main():
                         "reason": event["final_reason"],
                     }
                 )
-    print(json.dumps({"por_lote": totals, "pendientes": pending}, ensure_ascii=False, indent=2))
+    print(
+        json.dumps(
+            {"por_lote": totals, "pendientes": pending}, ensure_ascii=False, indent=2, allow_nan=False
+        )
+    )
 
 
 if __name__ == "__main__":

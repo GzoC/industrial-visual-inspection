@@ -3,6 +3,7 @@
 import json
 import math
 import re
+import sys
 
 import numpy as np
 
@@ -14,7 +15,7 @@ def dumps(value, **options):
 
 
 def number(key, value):
-    if type(value) not in (int, float) or not -float("inf") < value < float("inf"):
+    if type(value) not in (int, float) or not -sys.float_info.max <= value <= sys.float_info.max:
         raise ValueError(f"{key}: se requiere un número finito")
     return value
 
@@ -83,6 +84,8 @@ def validate_recipe(r):
 
 
 def validate_model(meta, arrays):
+    if not isinstance(meta, dict) or not isinstance(meta.get("thresholds"), dict):
+        raise ValueError("model/thresholds: se requiere un objeto")
     validate_recipe(meta["recipe"])
     r = meta["recipe"]
     k = r["resolution"] // r["patch_px"]
@@ -130,6 +133,8 @@ def validate_model(meta, arrays):
     ):
         raise ValueError("fit/group_by: procedencia inválida")
     for row in meta["fit"]:
+        if not isinstance(row, dict) or row.get("split") not in ("train", "cal"):
+            raise ValueError("fit: registro de ajuste inválido")
         for key in ["sha256", "pixel_sha256"] if meta["format"] == 2 else ["sha256"]:
-            if not re.fullmatch("[0-9a-f]{64}", row.get(key, "")):
+            if not isinstance(row.get(key), str) or not re.fullmatch("[0-9a-f]{64}", row[key]):
                 raise ValueError(f"fit.{key}: huella inválida")

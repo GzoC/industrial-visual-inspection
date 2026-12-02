@@ -1,0 +1,774 @@
+{
+  "commit": "5e6c92dc0438c8840fdd20727c020e72051fd1af",
+  "seed": 73129,
+  "generator": "2.0",
+  "manifest_sha256": "607bef88d1faca560207ef5e33fca45870419cc8c5dc3940fd6067e3d52d96f4",
+  "methods": {
+    "anterior": {
+      "recipe_version": "1.0",
+      "thresholds": {
+        "geometry": [
+          2.157278462856141,
+          2.8357111507572346
+        ],
+        "anomaly": [
+          7.403179565521367,
+          15.565434081415058
+        ]
+      },
+      "test": {
+        "methods": {
+          "classic": {
+            "matrix": {
+              "conforme": {
+                "ACEPTADA": 18,
+                "RECHAZADA": 0,
+                "REVISAR": 8,
+                "CAPTURA_INVALIDA": 4
+              },
+              "defectuosa": {
+                "ACEPTADA": 21,
+                "RECHAZADA": 2,
+                "REVISAR": 5,
+                "CAPTURA_INVALIDA": 0
+              },
+              "sin_pieza": {
+                "ACEPTADA": 0,
+                "RECHAZADA": 2,
+                "REVISAR": 0,
+                "CAPTURA_INVALIDA": 0
+              }
+            },
+            "escape": {
+              "n": 21,
+              "d": 28,
+              "rate": 0.75
+            },
+            "false_reject": {
+              "n": 0,
+              "d": 30,
+              "rate": 0.0
+            },
+            "coverage": {
+              "n": 43,
+              "d": 60,
+              "rate": 0.7166666666666667
+            },
+            "review": {
+              "n": 13,
+              "d": 60,
+              "rate": 0.21666666666666667
+            },
+            "invalid": {
+              "n": 4,
+              "d": 60,
+              "rate": 0.06666666666666667
+            },
+            "reasons": {
+              "REVISAR": {
+                "area_px2_limite": 8,
+                "solidity_limite": 3,
+                "fuera_de_posicion": 2
+              },
+              "CAPTURA_INVALIDA": {
+                "desenfoque_o_soporte_sin_textura": 2,
+                "iluminacion": 2
+              }
+            }
+          },
+          "anomaly": {
+            "matrix": {
+              "conforme": {
+                "ACEPTADA": 23,
+                "RECHAZADA": 0,
+                "REVISAR": 3,
+                "CAPTURA_INVALIDA": 4
+              },
+              "defectuosa": {
+                "ACEPTADA": 14,
+                "RECHAZADA": 0,
+                "REVISAR": 14,
+                "CAPTURA_INVALIDA": 0
+              },
+              "sin_pieza": {
+                "ACEPTADA": 0,
+                "RECHAZADA": 2,
+                "REVISAR": 0,
+                "CAPTURA_INVALIDA": 0
+              }
+            },
+            "escape": {
+              "n": 14,
+              "d": 28,
+              "rate": 0.5
+            },
+            "false_reject": {
+              "n": 0,
+              "d": 30,
+              "rate": 0.0
+            },
+            "coverage": {
+              "n": 39,
+              "d": 60,
+              "rate": 0.65
+            },
+            "review": {
+              "n": 17,
+              "d": 60,
+              "rate": 0.2833333333333333
+            },
+            "invalid": {
+              "n": 4,
+              "d": 60,
+              "rate": 0.06666666666666667
+            },
+            "reasons": {
+              "REVISAR": {
+                "anomalia_visible_limite": 15,
+                "fuera_de_posicion": 2
+              },
+              "CAPTURA_INVALIDA": {
+                "desenfoque_o_soporte_sin_textura": 2,
+                "iluminacion": 2
+              }
+            }
+          },
+          "final": {
+            "matrix": {
+              "conforme": {
+                "ACEPTADA": 17,
+                "RECHAZADA": 0,
+                "REVISAR": 9,
+                "CAPTURA_INVALIDA": 4
+              },
+              "defectuosa": {
+                "ACEPTADA": 12,
+                "RECHAZADA": 2,
+                "REVISAR": 14,
+                "CAPTURA_INVALIDA": 0
+              },
+              "sin_pieza": {
+                "ACEPTADA": 0,
+                "RECHAZADA": 2,
+                "REVISAR": 0,
+                "CAPTURA_INVALIDA": 0
+              }
+            },
+            "escape": {
+              "n": 12,
+              "d": 28,
+              "rate": 0.42857142857142855
+            },
+            "false_reject": {
+              "n": 0,
+              "d": 30,
+              "rate": 0.0
+            },
+            "coverage": {
+              "n": 33,
+              "d": 60,
+              "rate": 0.55
+            },
+            "review": {
+              "n": 23,
+              "d": 60,
+              "rate": 0.38333333333333336
+            },
+            "invalid": {
+              "n": 4,
+              "d": 60,
+              "rate": 0.06666666666666667
+            },
+            "reasons": {
+              "REVISAR": {
+                "area_px2_limite": 8,
+                "anomalia_visible_limite": 10,
+                "solidity_limite": 3,
+                "fuera_de_posicion": 2
+              },
+              "CAPTURA_INVALIDA": {
+                "desenfoque_o_soporte_sin_textura": 2,
+                "iluminacion": 2
+              }
+            }
+          }
+        },
+        "localization": {
+          "masks_supplied": 28,
+          "scored": 28,
+          "mean_iou": 0.0
+        },
+        "counts": 60,
+        "model_id": "97fba5aaca9e82477b3b227bd55c59030d13b251400ac258ed27e0b9203c7184"
+      },
+      "shift": {
+        "methods": {
+          "classic": {
+            "matrix": {
+              "conforme": {
+                "ACEPTADA": 16,
+                "RECHAZADA": 0,
+                "REVISAR": 10,
+                "CAPTURA_INVALIDA": 4
+              },
+              "defectuosa": {
+                "ACEPTADA": 18,
+                "RECHAZADA": 3,
+                "REVISAR": 7,
+                "CAPTURA_INVALIDA": 0
+              },
+              "sin_pieza": {
+                "ACEPTADA": 0,
+                "RECHAZADA": 0,
+                "REVISAR": 0,
+                "CAPTURA_INVALIDA": 2
+              }
+            },
+            "escape": {
+              "n": 18,
+              "d": 28,
+              "rate": 0.6428571428571429
+            },
+            "false_reject": {
+              "n": 0,
+              "d": 30,
+              "rate": 0.0
+            },
+            "coverage": {
+              "n": 37,
+              "d": 60,
+              "rate": 0.6166666666666667
+            },
+            "review": {
+              "n": 17,
+              "d": 60,
+              "rate": 0.2833333333333333
+            },
+            "invalid": {
+              "n": 6,
+              "d": 60,
+              "rate": 0.1
+            },
+            "reasons": {
+              "REVISAR": {
+                "area_px2_limite": 12,
+                "solidity_limite": 3,
+                "fuera_de_posicion": 2
+              },
+              "CAPTURA_INVALIDA": {
+                "desenfoque_o_soporte_sin_textura": 4,
+                "iluminacion": 2
+              }
+            }
+          },
+          "anomaly": {
+            "matrix": {
+              "conforme": {
+                "ACEPTADA": 21,
+                "RECHAZADA": 0,
+                "REVISAR": 5,
+                "CAPTURA_INVALIDA": 4
+              },
+              "defectuosa": {
+                "ACEPTADA": 12,
+                "RECHAZADA": 0,
+                "REVISAR": 16,
+                "CAPTURA_INVALIDA": 0
+              },
+              "sin_pieza": {
+                "ACEPTADA": 0,
+                "RECHAZADA": 0,
+                "REVISAR": 0,
+                "CAPTURA_INVALIDA": 2
+              }
+            },
+            "escape": {
+              "n": 12,
+              "d": 28,
+              "rate": 0.42857142857142855
+            },
+            "false_reject": {
+              "n": 0,
+              "d": 30,
+              "rate": 0.0
+            },
+            "coverage": {
+              "n": 33,
+              "d": 60,
+              "rate": 0.55
+            },
+            "review": {
+              "n": 21,
+              "d": 60,
+              "rate": 0.35
+            },
+            "invalid": {
+              "n": 6,
+              "d": 60,
+              "rate": 0.1
+            },
+            "reasons": {
+              "REVISAR": {
+                "anomalia_visible_limite": 19,
+                "fuera_de_posicion": 2
+              },
+              "CAPTURA_INVALIDA": {
+                "desenfoque_o_soporte_sin_textura": 4,
+                "iluminacion": 2
+              }
+            }
+          },
+          "final": {
+            "matrix": {
+              "conforme": {
+                "ACEPTADA": 13,
+                "RECHAZADA": 0,
+                "REVISAR": 13,
+                "CAPTURA_INVALIDA": 4
+              },
+              "defectuosa": {
+                "ACEPTADA": 9,
+                "RECHAZADA": 3,
+                "REVISAR": 16,
+                "CAPTURA_INVALIDA": 0
+              },
+              "sin_pieza": {
+                "ACEPTADA": 0,
+                "RECHAZADA": 0,
+                "REVISAR": 0,
+                "CAPTURA_INVALIDA": 2
+              }
+            },
+            "escape": {
+              "n": 9,
+              "d": 28,
+              "rate": 0.32142857142857145
+            },
+            "false_reject": {
+              "n": 0,
+              "d": 30,
+              "rate": 0.0
+            },
+            "coverage": {
+              "n": 25,
+              "d": 60,
+              "rate": 0.4166666666666667
+            },
+            "review": {
+              "n": 29,
+              "d": 60,
+              "rate": 0.48333333333333334
+            },
+            "invalid": {
+              "n": 6,
+              "d": 60,
+              "rate": 0.1
+            },
+            "reasons": {
+              "REVISAR": {
+                "anomalia_visible_limite": 12,
+                "area_px2_limite": 12,
+                "solidity_limite": 3,
+                "fuera_de_posicion": 2
+              },
+              "CAPTURA_INVALIDA": {
+                "desenfoque_o_soporte_sin_textura": 4,
+                "iluminacion": 2
+              }
+            }
+          }
+        },
+        "localization": {
+          "masks_supplied": 28,
+          "scored": 28,
+          "mean_iou": 0.0
+        },
+        "counts": 60,
+        "model_id": "97fba5aaca9e82477b3b227bd55c59030d13b251400ac258ed27e0b9203c7184"
+      }
+    },
+    "candidato": {
+      "recipe_version": "1.1",
+      "thresholds": {
+        "geometry": [
+          2.157278462856141,
+          2.8357111507572346
+        ],
+        "anomaly": [
+          7.403179565521367,
+          15.565434081415058
+        ]
+      },
+      "test": {
+        "methods": {
+          "classic": {
+            "matrix": {
+              "conforme": {
+                "ACEPTADA": 18,
+                "RECHAZADA": 0,
+                "REVISAR": 8,
+                "CAPTURA_INVALIDA": 4
+              },
+              "defectuosa": {
+                "ACEPTADA": 21,
+                "RECHAZADA": 2,
+                "REVISAR": 5,
+                "CAPTURA_INVALIDA": 0
+              },
+              "sin_pieza": {
+                "ACEPTADA": 0,
+                "RECHAZADA": 2,
+                "REVISAR": 0,
+                "CAPTURA_INVALIDA": 0
+              }
+            },
+            "escape": {
+              "n": 21,
+              "d": 28,
+              "rate": 0.75
+            },
+            "false_reject": {
+              "n": 0,
+              "d": 30,
+              "rate": 0.0
+            },
+            "coverage": {
+              "n": 43,
+              "d": 60,
+              "rate": 0.7166666666666667
+            },
+            "review": {
+              "n": 13,
+              "d": 60,
+              "rate": 0.21666666666666667
+            },
+            "invalid": {
+              "n": 4,
+              "d": 60,
+              "rate": 0.06666666666666667
+            },
+            "reasons": {
+              "REVISAR": {
+                "area_px2_limite": 8,
+                "solidity_limite": 3,
+                "fuera_de_posicion": 2
+              },
+              "CAPTURA_INVALIDA": {
+                "desenfoque_o_soporte_sin_textura": 2,
+                "iluminacion": 2
+              }
+            }
+          },
+          "anomaly": {
+            "matrix": {
+              "conforme": {
+                "ACEPTADA": 23,
+                "RECHAZADA": 0,
+                "REVISAR": 3,
+                "CAPTURA_INVALIDA": 4
+              },
+              "defectuosa": {
+                "ACEPTADA": 7,
+                "RECHAZADA": 6,
+                "REVISAR": 15,
+                "CAPTURA_INVALIDA": 0
+              },
+              "sin_pieza": {
+                "ACEPTADA": 0,
+                "RECHAZADA": 2,
+                "REVISAR": 0,
+                "CAPTURA_INVALIDA": 0
+              }
+            },
+            "escape": {
+              "n": 7,
+              "d": 28,
+              "rate": 0.25
+            },
+            "false_reject": {
+              "n": 0,
+              "d": 30,
+              "rate": 0.0
+            },
+            "coverage": {
+              "n": 38,
+              "d": 60,
+              "rate": 0.6333333333333333
+            },
+            "review": {
+              "n": 18,
+              "d": 60,
+              "rate": 0.3
+            },
+            "invalid": {
+              "n": 4,
+              "d": 60,
+              "rate": 0.06666666666666667
+            },
+            "reasons": {
+              "REVISAR": {
+                "anomalia_visible_limite": 16,
+                "fuera_de_posicion": 2
+              },
+              "CAPTURA_INVALIDA": {
+                "desenfoque_o_soporte_sin_textura": 2,
+                "iluminacion": 2
+              }
+            }
+          },
+          "final": {
+            "matrix": {
+              "conforme": {
+                "ACEPTADA": 17,
+                "RECHAZADA": 0,
+                "REVISAR": 9,
+                "CAPTURA_INVALIDA": 4
+              },
+              "defectuosa": {
+                "ACEPTADA": 6,
+                "RECHAZADA": 8,
+                "REVISAR": 14,
+                "CAPTURA_INVALIDA": 0
+              },
+              "sin_pieza": {
+                "ACEPTADA": 0,
+                "RECHAZADA": 2,
+                "REVISAR": 0,
+                "CAPTURA_INVALIDA": 0
+              }
+            },
+            "escape": {
+              "n": 6,
+              "d": 28,
+              "rate": 0.21428571428571427
+            },
+            "false_reject": {
+              "n": 0,
+              "d": 30,
+              "rate": 0.0
+            },
+            "coverage": {
+              "n": 33,
+              "d": 60,
+              "rate": 0.55
+            },
+            "review": {
+              "n": 23,
+              "d": 60,
+              "rate": 0.38333333333333336
+            },
+            "invalid": {
+              "n": 4,
+              "d": 60,
+              "rate": 0.06666666666666667
+            },
+            "reasons": {
+              "REVISAR": {
+                "area_px2_limite": 6,
+                "anomalia_visible_limite": 12,
+                "solidity_limite": 3,
+                "fuera_de_posicion": 2
+              },
+              "CAPTURA_INVALIDA": {
+                "desenfoque_o_soporte_sin_textura": 2,
+                "iluminacion": 2
+              }
+            }
+          }
+        },
+        "localization": {
+          "masks_supplied": 28,
+          "scored": 28,
+          "mean_iou": 0.19015586903517936
+        },
+        "counts": 60,
+        "model_id": "0d6122618e3eadd7e84efa082384e1fe324875db8a7cce03b7cc4033769bba88"
+      },
+      "shift": {
+        "methods": {
+          "classic": {
+            "matrix": {
+              "conforme": {
+                "ACEPTADA": 16,
+                "RECHAZADA": 0,
+                "REVISAR": 10,
+                "CAPTURA_INVALIDA": 4
+              },
+              "defectuosa": {
+                "ACEPTADA": 18,
+                "RECHAZADA": 3,
+                "REVISAR": 7,
+                "CAPTURA_INVALIDA": 0
+              },
+              "sin_pieza": {
+                "ACEPTADA": 0,
+                "RECHAZADA": 0,
+                "REVISAR": 0,
+                "CAPTURA_INVALIDA": 2
+              }
+            },
+            "escape": {
+              "n": 18,
+              "d": 28,
+              "rate": 0.6428571428571429
+            },
+            "false_reject": {
+              "n": 0,
+              "d": 30,
+              "rate": 0.0
+            },
+            "coverage": {
+              "n": 37,
+              "d": 60,
+              "rate": 0.6166666666666667
+            },
+            "review": {
+              "n": 17,
+              "d": 60,
+              "rate": 0.2833333333333333
+            },
+            "invalid": {
+              "n": 6,
+              "d": 60,
+              "rate": 0.1
+            },
+            "reasons": {
+              "REVISAR": {
+                "area_px2_limite": 12,
+                "solidity_limite": 3,
+                "fuera_de_posicion": 2
+              },
+              "CAPTURA_INVALIDA": {
+                "desenfoque_o_soporte_sin_textura": 4,
+                "iluminacion": 2
+              }
+            }
+          },
+          "anomaly": {
+            "matrix": {
+              "conforme": {
+                "ACEPTADA": 21,
+                "RECHAZADA": 0,
+                "REVISAR": 5,
+                "CAPTURA_INVALIDA": 4
+              },
+              "defectuosa": {
+                "ACEPTADA": 5,
+                "RECHAZADA": 12,
+                "REVISAR": 11,
+                "CAPTURA_INVALIDA": 0
+              },
+              "sin_pieza": {
+                "ACEPTADA": 0,
+                "RECHAZADA": 0,
+                "REVISAR": 0,
+                "CAPTURA_INVALIDA": 2
+              }
+            },
+            "escape": {
+              "n": 5,
+              "d": 28,
+              "rate": 0.17857142857142858
+            },
+            "false_reject": {
+              "n": 0,
+              "d": 30,
+              "rate": 0.0
+            },
+            "coverage": {
+              "n": 38,
+              "d": 60,
+              "rate": 0.6333333333333333
+            },
+            "review": {
+              "n": 16,
+              "d": 60,
+              "rate": 0.26666666666666666
+            },
+            "invalid": {
+              "n": 6,
+              "d": 60,
+              "rate": 0.1
+            },
+            "reasons": {
+              "REVISAR": {
+                "anomalia_visible_limite": 14,
+                "fuera_de_posicion": 2
+              },
+              "CAPTURA_INVALIDA": {
+                "desenfoque_o_soporte_sin_textura": 4,
+                "iluminacion": 2
+              }
+            }
+          },
+          "final": {
+            "matrix": {
+              "conforme": {
+                "ACEPTADA": 13,
+                "RECHAZADA": 0,
+                "REVISAR": 13,
+                "CAPTURA_INVALIDA": 4
+              },
+              "defectuosa": {
+                "ACEPTADA": 4,
+                "RECHAZADA": 15,
+                "REVISAR": 9,
+                "CAPTURA_INVALIDA": 0
+              },
+              "sin_pieza": {
+                "ACEPTADA": 0,
+                "RECHAZADA": 0,
+                "REVISAR": 0,
+                "CAPTURA_INVALIDA": 2
+              }
+            },
+            "escape": {
+              "n": 4,
+              "d": 28,
+              "rate": 0.14285714285714285
+            },
+            "false_reject": {
+              "n": 0,
+              "d": 30,
+              "rate": 0.0
+            },
+            "coverage": {
+              "n": 32,
+              "d": 60,
+              "rate": 0.5333333333333333
+            },
+            "review": {
+              "n": 22,
+              "d": 60,
+              "rate": 0.36666666666666664
+            },
+            "invalid": {
+              "n": 6,
+              "d": 60,
+              "rate": 0.1
+            },
+            "reasons": {
+              "REVISAR": {
+                "anomalia_visible_limite": 9,
+                "area_px2_limite": 8,
+                "solidity_limite": 3,
+                "fuera_de_posicion": 2
+              },
+              "CAPTURA_INVALIDA": {
+                "desenfoque_o_soporte_sin_textura": 4,
+                "iluminacion": 2
+              }
+            }
+          }
+        },
+        "localization": {
+          "masks_supplied": 28,
+          "scored": 28,
+          "mean_iou": 0.3855345040535382
+        },
+        "counts": 60,
+        "model_id": "0d6122618e3eadd7e84efa082384e1fe324875db8a7cce03b7cc4033769bba88"
+      }
+    }
+  }
+}

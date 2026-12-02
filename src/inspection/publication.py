@@ -4,7 +4,8 @@ import ctypes
 import os
 import sys
 from contextlib import contextmanager
-from tempfile import TemporaryDirectory
+from shutil import rmtree
+from uuid import uuid4
 
 from .data import output_path
 
@@ -15,9 +16,11 @@ def publish(path, sources=(), input_dirs=()):
     target.parent.mkdir(parents=True, exist_ok=True)
     if os.path.lexists(target):
         raise FileExistsError(f"El destino ya existe: {target}")
-    with TemporaryDirectory(dir=target.parent, prefix=".ivi-") as temp:
-        staging = type(target)(temp) / "batch"
-        staging.mkdir()
+    # Hereda los permisos del destino; el directorio final será legible por el
+    # mismo usuario que abre los informes producidos por una cuenta de servicio.
+    staging = target.parent / (".ivi-" + uuid4().hex)
+    staging.mkdir()
+    try:
         yield staging
         if sys.platform.startswith("linux"):
             # rename(2) puede sustituir directorios vacíos. RENAME_NOREPLACE también
@@ -31,3 +34,6 @@ def publish(path, sources=(), input_dirs=()):
             if os.path.lexists(target):
                 raise FileExistsError(f"El destino ya existe: {target}")
             staging.rename(target)
+    except BaseException:
+        rmtree(staging)
+        raise
