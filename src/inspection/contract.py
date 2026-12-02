@@ -4,10 +4,49 @@ import json
 import math
 import re
 import sys
+from difflib import get_close_matches
 
 import numpy as np
 
 FEATURES = ["area_px2", "hole_ratio", "solidity"]
+RECIPE_KEYS = {
+    "id",
+    "version",
+    "setup",
+    "resolution",
+    "patch_px",
+    "max_objects",
+    "polarity",
+    "roi",
+    "min_mean",
+    "max_mean",
+    "max_clipped",
+    "min_focus",
+    "absence_area_fraction",
+    "max_offset_px",
+    "foreground_delta",
+    "reject_margin",
+    "geometry_scale_floor",
+    "geometry_quantiles",
+    "anomaly_quantiles",
+    "surface_kernel_px",
+}
+
+
+def load_json(path):
+    def unique_keys(pairs):
+        obj = {}
+        for key, value in pairs:
+            if key in obj:
+                raise ValueError(f"clave JSON duplicada: {key}")
+            obj[key] = value
+        return obj
+
+    with path.open(encoding="utf-8-sig") as stream:
+        try:
+            return json.load(stream, object_pairs_hook=unique_keys)
+        except ValueError as exc:
+            raise ValueError(f"{path}: {exc}") from exc
 
 
 def dumps(value, **options):
@@ -29,6 +68,13 @@ def vector(key, value, size):
 def validate_recipe(r):
     if not isinstance(r, dict):
         raise ValueError("recipe: se requiere un objeto")
+    for key in r:
+        if key not in RECIPE_KEYS:
+            closest = get_close_matches(key, sorted(RECIPE_KEYS), n=1)
+            hint = f". ¿Quiso escribir {closest[0]}?" if closest else ""
+            raise ValueError(f"Parámetro de receta desconocido: {key}{hint}")
+    if "setup" in r and not isinstance(r["setup"], dict):
+        raise ValueError("setup: se requiere un objeto de metadatos descriptivos")
     for key in ["id", "version"]:
         if not isinstance(r.get(key), str) or not r[key].strip():
             raise ValueError(f"{key}: texto vacío o inválido")

@@ -34,9 +34,15 @@ Los tres métodos comparten las reglas 1–6 porque pertenecen a la estación. A
 
 **Mapa.** Cada celda del mapa se devuelve a la posición de cámara y se superpone con una escala común al lote. Para IoU se usa `puntuación local >= umbral de rechazo de anomalías`, expansión por vecino más próximo y predicción cero fuera de la ROI. IoU es intersección/unión en el plano de la máscara original. Se publica la media por captura con máscara y mapa, junto con el número de máscaras disponibles y puntuadas. Si faltan máscara, mapa o unión, el valor queda vacío. En el ensayo histórico G1 el mapa umbralizado obtuvo IoU media 0,00. El mapa de intensidad es una ayuda visual para el revisor.
 
+**Máscara de referencia.** Validación y evaluación usan el mismo lector. El archivo debe decodificarse a un solo canal de enteros sin signo de 8 o 16 bits, con el alto, ancho y orientación de la foto decodificada. Un cero representa fondo. Cualquier valor mayor que cero representa defecto, evaluado a su profundidad original. Por ejemplo, los PNG `uint8` con 0/1 o 0/255 y los PNG `uint16` con 0/1 representan la misma región si los píxeles positivos ocupan las mismas posiciones. Una máscara de color, con alfa o de tipo incompatible detiene la evaluación con la ruta, la forma y el tipo recibido. Los errores de lectura o dimensiones también identifican la anotación afectada.
+
 **Receta 1.1 de superficie.** El candidato conserva la geometría y los parches. Calcula el cierre morfológico menos la intensidad en gris con un disco de 11 px. Excluye exterior, agujero y la franja erosionada de borde. Escala la respuesta para igualar la mediana de los máximos de los parches y del contraste en entrenamiento conforme. El máximo de los dos mapas forma la señal de apariencia. Revisión y rechazo se calibran sobre capturas conformes separadas. El umbral de rechazo se aplica también al mapa para obtener la máscara binaria. [Ensayo y artefactos](AUDITORIA.md)
 
 **Validación y escritura.** La estación comprueba rangos, tipos, orden y finitud antes del ajuste. Hay tres escalas geométricas positivas. La carga del modelo valida la receta, dimensiones de rejilla, soporte, escalas, umbrales y firma de contenido. Los exportadores exigen JSON finito. Los lotes se escriben en un directorio hermano y se publican al completar los archivos. Los resultados existentes están protegidos.
+
+La receta admite los nombres funcionales de [la receta base](../src/inspection/nut.json) y la opción `surface_kernel_px`. Esta opción habilita el contraste de superficie y genera el peso `surface_gain` con cualquier identificador de versión. Guarda metadatos descriptivos propios dentro del objeto `setup`. Una clave desconocida en la raíz o una clave JSON duplicada en cualquier objeto interrumpen la carga antes del entrenamiento.
+
+`ivi demo` valida la receta y la semilla antes de generar las imágenes. Publica el conjunto de datos, el modelo y los dos informes como una sola carpeta al terminar. Si falla una etapa, se puede corregir la causa y repetir el mismo comando y destino. Si el destino ya existía al comenzar, la demo lo conserva.
 
 ## Evento v1 y relación con los archivos
 

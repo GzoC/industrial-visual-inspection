@@ -5,6 +5,7 @@ import hashlib
 import os
 import random
 import struct
+from collections import Counter
 from dataclasses import asdict, dataclass, fields, replace
 from datetime import datetime
 from pathlib import Path
@@ -46,12 +47,21 @@ def pixel_hash(image):
 
 def annotation(path, shape, where):
     try:
-        mask = decode(path.read_bytes(), cv2.IMREAD_GRAYSCALE)
+        mask = decode(path.read_bytes(), cv2.IMREAD_UNCHANGED)
     except OSError as exc:
         raise ValueError(f"{where}: máscara {path}: {exc}") from exc
-    if mask is None or shape != mask.shape:
-        raise ValueError(f"{where}: máscara ilegible o dimensiones incorrectas: {path}")
-    return mask
+    if mask is None:
+        raise ValueError(f"{where}: máscara ilegible: {path}")
+    if mask.ndim != 2 or mask.dtype not in (np.uint8, np.uint16):
+        raise ValueError(
+            f"{where}: formato de máscara incompatible en {path} "
+            f"(forma {mask.shape}, tipo {mask.dtype}). Se requiere un canal uint8 o uint16"
+        )
+    if mask.shape != shape:
+        raise ValueError(
+            f"{where}: dimensiones incorrectas de máscara {path}: {mask.shape}, foto {shape}"
+        )
+    return mask > 0
 
 
 def study_inventory(rows, group="", *, require_readable=False, check_masks=False):
@@ -113,29 +123,49 @@ def folder(path, label=""):
     return result
 
 
+def manifest_records(stream, path, required):
+    reader = csv.reader(stream, strict=True)
+    try:
+        header = [name.strip() for name in next(reader, [])]
+        if not header or "" in header:
+            raise ValueError(f"{path}: cabecera vacía o columna sin nombre")
+        duplicates = [name for name, count in Counter(header).items() if count > 1]
+        if duplicates:
+            raise ValueError(f"{path}: cabecera con columnas duplicadas: {', '.join(duplicates)}")
+        missing = required.difference(header)
+        if missing:
+            raise ValueError(f"{path}: faltan columnas en la cabecera: {', '.join(sorted(missing))}")
+        for cells in reader:
+            if len(cells) != len(header):
+                raise ValueError(
+                    f"{path}: fila {reader.line_num}: se esperaban {len(header)} celdas "
+                    f"y se encontraron {len(cells)}"
+                )
+            yield reader.line_num, dict(zip(header, cells, strict=True))
+    except csv.Error as exc:
+        raise ValueError(f"{path}: CSV inválido en fila {reader.line_num}: {exc}") from exc
+
+
 def manifest(path, *, operational=False):
+    required = {"path"} if operational else {"path", "label"}
+    result = []
     with path.open(encoding="utf-8-sig", newline="") as stream:
-        reader = csv.DictReader(stream)
-        required = {"path"} if operational else {"path", "label"}
-        if not required <= set(reader.fieldnames or []):
-            raise ValueError("El manifiesto requiere " + ", ".join(sorted(required)))
-        result = []
-        for line, row in enumerate(reader, 2):
-            values = {field.name: (row.get(field.name) or "").strip() for field in fields(Sample)}
+        for line, row in manifest_records(stream, path, required):
+            values = {field.name: row.get(field.name, "").strip() for field in fields(Sample)}
             if operational:
                 for field in ("label", "mask", "split", "defect", "condition"):
                     values[field] = ""
             if not values["path"] or (not operational and values["label"] not in LABELS):
-                raise ValueError(f"Ruta o etiqueta inválida en fila {line}")
+                raise ValueError(f"{path}: ruta o etiqueta inválida en fila {line}")
             if values["split"] and values["split"] not in SPLITS:
-                raise ValueError(f"Partición inválida en fila {line}")
+                raise ValueError(f"{path}: partición inválida en fila {line}")
             if values["captured_at"] and datetime.fromisoformat(values["captured_at"]).tzinfo is None:
                 raise ValueError(f"captured_at requiere zona horaria en fila {line}")
             values["path"] = (path.parent / values["path"]).resolve()
             values["mask"] = (path.parent / values["mask"]).resolve() if values["mask"] else None
             result.append(Sample(**values))
     if not result:
-        raise ValueError("Manifiesto vacío")
+        raise ValueError(f"{path}: manifiesto vacío")
     return result
 
 

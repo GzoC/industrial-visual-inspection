@@ -12,7 +12,7 @@ import cv2
 import numpy as np
 
 from .contract import dumps
-from .data import decode, digest, pixel_hash, write_image
+from .data import annotation, decode, digest, pixel_hash, write_image
 from .publication import publish
 from .evaluation import summarize
 from .vision import decision, fuse, observe, project, scores
@@ -23,18 +23,15 @@ def now():
 
 
 def mask_iou(path, obs, field, cutoff, image):
-    mask = decode(path.read_bytes(), cv2.IMREAD_GRAYSCALE)
-    if mask is None or image is None or mask.shape != image.shape[:2]:
-        raise ValueError(f"Máscara ilegible o de tamaño incorrecto: {path}")
+    truth = annotation(path, image.shape[:2] if image is not None else None, "evaluación IoU")
     if field is None:
         return None
     # Evalúa en todo el campo de la máscara original; fuera de la ROI la predicción vale cero.
     x, y, side = obs.measures["crop_xy_side"]
-    pred = np.zeros_like(mask, dtype=bool)
+    pred = np.zeros_like(truth)
     pred[y : y + side, x : x + side] = (
         cv2.resize(field, (side, side), interpolation=cv2.INTER_NEAREST) >= cutoff
     )
-    truth = mask > 0
     union = np.count_nonzero(truth | pred)
     return np.count_nonzero(truth & pred) / union if union else None
 

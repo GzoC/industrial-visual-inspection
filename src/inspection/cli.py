@@ -9,6 +9,7 @@ import cv2
 from .contract import dumps
 from .data import study_inventory, folder, manifest, mvtec, new_output, write_manifest
 from .model import independent, load, train
+from .publication import publish
 from .run import run_batch
 from .synthetic import GENERATOR_VERSION, generate
 from .vision import read_recipe
@@ -64,21 +65,26 @@ def evaluate(rows, model, out, split, source, model_dir):
 def execute(args):
     cv2.setNumThreads(1)
     if args.command == "demo":
-        out = new_output(args.out)
-        rows = generate(out / "dataset", args.seed)
-        validate(rows, "")
-        train(rows, read_recipe(args.recipe), out / "model", seed=args.seed)
-        model = load(out / "model")
-        for split in ["test", "shift"]:
-            evaluate(
-                rows,
-                model,
-                out / split,
-                split,
-                f"Demo sintética G{GENERATOR_VERSION} · {split}",
-                out / "model",
-            )
-            print(out / split / "report.html")
+        recipe = read_recipe(args.recipe)
+        if args.seed < 0:
+            raise ValueError("seed: se requiere un entero no negativo")
+        splits = ("test", "shift")
+        with publish(args.out) as out:
+            rows = generate(out / "dataset", args.seed)
+            validate(rows, "")
+            train(rows, recipe, out / "model", seed=args.seed)
+            model = load(out / "model")
+            for split in splits:
+                evaluate(
+                    rows,
+                    model,
+                    out / split,
+                    split,
+                    f"Demo sintética G{GENERATOR_VERSION} · {split}",
+                    out / "model",
+                )
+        for split in splits:
+            print(args.out.resolve() / split / "report.html")
         return
     if args.command == "import-mvtec":
         rows = mvtec(args.root)

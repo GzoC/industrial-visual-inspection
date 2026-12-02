@@ -1,20 +1,19 @@
 """Preprocesamiento fijo en píxeles, metrología y descriptores locales en CPU."""
 
-import json
 from dataclasses import dataclass
 from pathlib import Path
 
 import cv2
 import numpy as np
 
-from .contract import FEATURES, validate_recipe
+from .contract import FEATURES, load_json, validate_recipe
 
 ACCEPT, REJECT, REVIEW, INVALID = "ACEPTADA", "RECHAZADA", "REVISAR", "CAPTURA_INVALIDA"
 STATES = [ACCEPT, REJECT, REVIEW, INVALID]
 
 
 def read_recipe(path=None):
-    recipe = json.loads((path or Path(__file__).with_name("nut.json")).read_text(encoding="utf-8"))
+    recipe = load_json(path or Path(__file__).with_name("nut.json"))
     validate_recipe(recipe)
     return recipe
 

@@ -1,13 +1,12 @@
 """Entrenamiento conforme y calibración disjunta, con huella del modelo congelado."""
 
 import hashlib
-import json
 from pathlib import Path
 
 import cv2
 import numpy as np
 
-from .contract import dumps, validate_model, validate_recipe
+from .contract import dumps, load_json, validate_model, validate_recipe
 from .data import decode, digest, fitting_rows, pixel_hash, study_inventory
 from .publication import publish
 from .vision import geometry, observe, scores
@@ -99,7 +98,7 @@ def train(rows, recipe, out, group_by="", seed=1729):
 
 
 def load(path: Path):
-    meta = json.loads((path / "model.json").read_text(encoding="utf-8"))
+    meta = load_json(path / "model.json")
     with np.load(path / "weights.npz", allow_pickle=False) as weights:
         arrays = dict(weights)
     validate_model(meta, arrays)

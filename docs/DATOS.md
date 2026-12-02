@@ -14,6 +14,10 @@
 
 Un manifiesto de estudio es CSV UTF-8 con cabecera. `path,label` son obligatorios. Las etiquetas admitidas son `conforme`, `defectuosa` y `sin_pieza`. Los campos opcionales son `piece,lot,session,mask,split,condition,defect,captured_at`. `mask` es una imagen del mismo tamaño que la fotografía. El fondo vale cero y un valor positivo indica defecto. `captured_at` admite ISO 8601 con zona, por ejemplo `2026-02-02T10:15:00-03:00`. Las rutas se resuelven desde el manifiesto.
 
+Tanto en estudio como en producción, los nombres de columna deben ser únicos y tener contenido después de retirar espacios exteriores. Cada registro debe incluir exactamente tantas celdas como la cabecera. Para dejar vacío un campo opcional al final, conserva la coma final (por ejemplo, `captura.png,conforme,` bajo `path,label,lot`). Se admite UTF-8 con BOM. Una cabecera ambigua o una fila de longitud incorrecta detienen el comando y el diagnóstico identifica el archivo y la cabecera o la fila.
+
+Para máscaras binarias de taller se admite, por ejemplo, PNG monocanal de 8 o 16 bits. Exporta los positivos en las coordenadas de la foto que procesa la estación. [Codificación y cálculo de IoU](CONTRATO.md)
+
 Las particiones explícitas son `train`, `cal`, `test` y `shift`. Si se usan, deben constar en todas las filas. `train` usa únicamente las dos primeras y exige conformes. `evaluate` selecciona `test` por defecto o `shift` con `--split shift`. En un manifiesto de evaluación sin particiones se evalúan todas las filas. Una carpeta de inferencia puede mezclar capturas buenas y dañadas. Una imagen dañada deja evento `CAPTURA_INVALIDA` y el lote continúa.
 
 ~~~console
