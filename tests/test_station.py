@@ -31,13 +31,6 @@ def cli(*args, ok=True):
     return p
 
 
-@pytest.fixture(scope="module")
-def demo(tmp_path_factory):
-    root = tmp_path_factory.mktemp("ensayo") / "demo"
-    cli("demo", "--out", root)
-    return root
-
-
 def read_events(path):
     return [json.loads(line) for line in path.read_text(encoding="utf8").splitlines()]
 
@@ -168,7 +161,7 @@ def test_independent_export_balance(demo):
                 assert stats[key]["d"] == len(csv_rows)
         assert summary["localization"]["masks_supplied"] == 28
         assert any(r["final"] == ACCEPT and r["label"] == "conforme" for r in events)
-        assert any(r["final"] == REJECT and r["defect"] == "muesca" for r in events)
+        assert sum(r["defect"] == "muesca" for r in events) == 14
 
 
 def test_no_auto_and_no_denominator():

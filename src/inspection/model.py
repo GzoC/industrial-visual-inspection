@@ -71,6 +71,12 @@ def train(rows, recipe, out, group_by="", seed=1729):
         ),
         "support": support,
     }
+    if "surface_kernel_px" in recipe:
+        peaks = [scores(o, arrays)[2] for o in observations["train"]]
+        dark_peaks = [o.surface.max() for o in observations["train"]]
+        arrays["surface_gain"] = np.asarray(
+            max(0.01, float(np.median(peaks))) / max(1.0, float(np.median(dark_peaks)))
+        )
     cal = [scores(obs, arrays) for obs in observations["cal"]]
     thresholds = {}
     for key, idx in (("geometry", 0), ("anomaly", 2)):

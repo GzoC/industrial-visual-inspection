@@ -9,7 +9,6 @@ from pathlib import Path
 import numpy as np
 import pytest
 from test_station import cli, read_events
-from test_station import demo as demo
 
 from inspection.data import Sample, decode, manifest, write_image, write_manifest
 from inspection.model import load
@@ -178,3 +177,23 @@ def test_production_manifest_trace(demo, tmp_path):
         and sum(totals["L2"].values()) == 2
         and totals["L2"]["CAPTURA_INVALIDA"] == 1
     )
+
+
+@pytest.mark.parametrize("defect", ["marca", "muesca"])
+def test_damage_in_piece_coordinates(defect):
+    import cv2
+    from inspection.synthetic import render
+
+    for identity in range(8):
+        pose = (0, 0, 0)
+        im, mask = render(812, identity, 0, defect, pose=pose)
+        other, same = render(812, identity, 1, defect, pose=pose)
+        assert np.array_equal(mask, same) and not np.array_equal(im, other)
+        moved, projected = render(812, identity, 1, defect, pose=(3, -2, 3))
+        good, _ = render(812, identity, 1, pose=(3, -2, 3))
+        aff = cv2.getRotationMatrix2D((96, 96), 3, 1)
+        aff[:, 2] += [3, -2]
+        expected = cv2.warpAffine(mask, aff, (192, 192), flags=cv2.INTER_NEAREST)
+        assert np.array_equal(expected, projected)
+        assert np.array_equal(moved[projected == 0], good[projected == 0])
+        assert np.any(moved[projected > 0] != good[projected > 0])

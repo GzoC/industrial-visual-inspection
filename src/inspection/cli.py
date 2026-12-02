@@ -10,7 +10,7 @@ from .contract import dumps
 from .data import study_inventory, folder, manifest, mvtec, new_output, write_manifest
 from .model import independent, load, train
 from .run import run_batch
-from .synthetic import generate
+from .synthetic import GENERATOR_VERSION, generate
 from .vision import read_recipe
 
 
@@ -19,6 +19,7 @@ def parser():
     commands = p.add_subparsers(dest="command", required=True)
     demo = commands.add_parser("demo", help="Generar y evaluar la demo sintética")
     demo.add_argument("--out", type=Path, default=Path("runs/demo"))
+    demo.add_argument("--recipe", type=Path)
     demo.add_argument("--seed", type=int, default=1729)
 
     for name in ["validate-data", "train"]:
@@ -66,10 +67,17 @@ def execute(args):
         out = new_output(args.out)
         rows = generate(out / "dataset", args.seed)
         validate(rows, "")
-        train(rows, read_recipe(), out / "model", seed=args.seed)
+        train(rows, read_recipe(args.recipe), out / "model", seed=args.seed)
         model = load(out / "model")
         for split in ["test", "shift"]:
-            evaluate(rows, model, out / split, split, "Demo sintética · " + split, out / "model")
+            evaluate(
+                rows,
+                model,
+                out / split,
+                split,
+                f"Demo sintética G{GENERATOR_VERSION} · {split}",
+                out / "model",
+            )
             print(out / split / "report.html")
         return
     if args.command == "import-mvtec":

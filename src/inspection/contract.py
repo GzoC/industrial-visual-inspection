@@ -75,6 +75,10 @@ def validate_recipe(r):
         lo, hi = vector(key, r.get(key), 2)
         if not 0 < lo < hi <= 1:
             raise ValueError(f"{key}: cuantiles fuera de orden o dominio")
+    if "surface_kernel_px" in r:
+        kernel = r["surface_kernel_px"]
+        if type(kernel) is not int or not 3 <= kernel <= n // 4 or kernel % 2 != 1:
+            raise ValueError("surface_kernel_px: diámetro impar entre 3 y resolution/4")
     dumps(r)
 
 
@@ -101,6 +105,18 @@ def validate_model(meta, arrays):
             or (key.endswith("scale") and np.any(a <= 0))
         ):
             raise ValueError(f"{key}: valores o escalas incompatibles")
+    if "surface_kernel_px" in r:
+        gain = arrays.get("surface_gain")
+        if (
+            gain is None
+            or gain.shape != ()
+            or gain.dtype.kind != "f"
+            or not np.isfinite(gain)
+            or gain <= 0
+        ):
+            raise ValueError("surface_gain: se requiere una ganancia escalar positiva finita")
+    elif "surface_gain" in arrays:
+        raise ValueError("surface_gain: método no declarado en receta")
     for key in ["geometry", "anomaly"]:
         lo, hi = vector("thresholds." + key, meta["thresholds"][key], 2)
         if not 0 < lo < hi:

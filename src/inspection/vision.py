@@ -27,6 +27,7 @@ class Observation:
     stop: tuple | None = None
     patches: np.ndarray | None = None
     offset: tuple = (0, 0)
+    surface: np.ndarray | None = None
 
 
 def describe(frame, patch, offset):
@@ -143,6 +144,18 @@ def observe(image, r):
     if distance > r["max_offset_px"] or min(x, y) == 0 or max(x + width, y + height) >= n:
         obs.stop = REVIEW, "fuera_de_posicion"
         return obs
+    if "surface_kernel_px" in r:
+        diameter = r["surface_kernel_px"]
+        kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (diameter, diameter))
+        material = np.zeros_like(gray)
+        cv2.drawContours(material, contours, idx, 255, -1)
+        if hole is not None:
+            cv2.drawContours(material, contours, hole, 0, -1)
+        interior = cv2.erode(material, kernel) > 0
+        response = cv2.morphologyEx(gray, cv2.MORPH_BLACKHAT, kernel)
+        response[~interior] = 0
+        affine = np.float32([[1, 0, -obs.offset[0]], [0, 1, -obs.offset[1]]])
+        obs.surface = cv2.warpAffine(response, affine, (n, n), flags=cv2.INTER_NEAREST)
     obs.patches = describe(frame, r["patch_px"], obs.offset)
     return obs
 
@@ -157,6 +170,12 @@ def scores(obs, arrays):
     grid = np.sqrt(np.mean(deviations**2, axis=2))
     # Máximo sobre parches de la pieza y su contorno, definido con los datos de train.
     grid = np.where(arrays["support"], grid, 0)
+    if "surface_gain" in arrays:
+        n = obs.frame.shape[0]
+        grid = np.maximum(
+            cv2.resize(grid, (n, n), interpolation=cv2.INTER_NEAREST),
+            obs.surface * arrays["surface_gain"],
+        )
     return float(z.max()), FEATURES[int(z.argmax())], float(grid.max()), grid
 
 

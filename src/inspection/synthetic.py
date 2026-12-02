@@ -11,20 +11,49 @@ from .data import Sample, write_image, write_manifest
 N = 192
 
 
-def render(seed, identity, view, defect="", condition="nominal", shift=False):
-    rng = np.random.default_rng([seed, identity])
-    radius, hole = rng.uniform(52, 55), rng.uniform(18, 20)
-    albedo, phase = rng.uniform(142, 177), rng.uniform(-np.pi, np.pi)
-    rng = np.random.default_rng([seed, identity, view, 7919])
+GENERATOR_VERSION = "2.0"
+
+
+def render(seed, identity, view, defect="", condition="nominal", shift=False, *, pose=None):
+    physical = np.random.default_rng([seed, identity])
+    radius, hole = physical.uniform(52, 55), physical.uniform(18, 20)
+    albedo, phase = physical.uniform(142, 177), physical.uniform(-np.pi, np.pi)
     y, x = np.indices((N, N))
-    center = np.array([96, 96]) + rng.integers(-3, 4, 2)
+    center = np.array([N // 2, N // 2])
+    theta = np.arange(6) * np.pi / 3
+    vertices = np.rint(center + radius * np.column_stack((np.cos(theta), np.sin(theta)))).astype(
+        "int32"
+    )
+    shape = np.zeros((N, N), np.uint8)
+    cv2.fillPoly(shape, [vertices], 255)
+    cv2.circle(shape, center, round(hole), 0, -1)
+    mark = np.zeros_like(shape)
+    contrast = physical.uniform(18, 86)
+    if defect == "muesca":
+        cv2.circle(mark, vertices[physical.integers(6)], int(physical.integers(9, 17)), 255, -1)
+    elif defect == "marca":
+        azimuth, direction = physical.uniform(-np.pi, np.pi, 2)
+        midpoint = center + physical.uniform(29, 39) * np.array([np.cos(azimuth), np.sin(azimuth)])
+        half = physical.uniform(3, 11) * np.array([np.cos(direction), np.sin(direction)])
+        cv2.line(
+            mark,
+            np.rint(midpoint - half).astype(int),
+            np.rint(midpoint + half).astype(int),
+            255,
+            int(physical.integers(1, 6)),
+        )
+    mark = cv2.bitwise_and(mark, shape)
+    rng = np.random.default_rng([seed, identity, view, 7919])
+    dx, dy = rng.integers(-3, 4, 2)
+    angle = rng.uniform(-4, 4)
+    if pose is not None:
+        dx, dy, angle = pose
     if condition == "desplazada":
-        center[0] += 30
-    theta = np.radians(rng.uniform(-4, 4)) + np.arange(6) * np.pi / 3
-    poly = np.rint(center + radius * np.column_stack((np.cos(theta), np.sin(theta)))).astype("int32")
-    outer = np.zeros((N, N), np.uint8)
-    cv2.fillPoly(outer, [poly], 255)
-    cv2.circle(outer, center, round(hole), 0, -1)
+        dx += 30
+    transform = cv2.getRotationMatrix2D((N / 2, N / 2), angle, 1)
+    transform[:, 2] += [dx, dy]
+    outer = cv2.warpAffine(shape, transform, (N, N), flags=cv2.INTER_NEAREST)
+    mask = cv2.warpAffine(mark, transform, (N, N), flags=cv2.INTER_NEAREST)
     # Textura del soporte y testigo de enfoque presentes en todas las clases.
     background = rng.uniform(40, 53) + 3 * np.sin(x / 18) + rng.normal(0, 2, (N, N))
     background[8:17, 8:32] += ((x[8:17, 8:32] // 2) % 2) * 25
@@ -33,16 +62,10 @@ def render(seed, identity, view, defect="", condition="nominal", shift=False):
     metal += rng.normal(0, 2.2, (N, N))
     rim = cv2.morphologyEx(outer, cv2.MORPH_GRADIENT, np.ones((3, 3), np.uint8))
     metal[rim > 0] += 24
-    mask = np.zeros_like(outer)
     if defect == "muesca":
-        cv2.circle(mask, poly[0], int(rng.integers(9, 17)), 255, -1)
-        mask = cv2.bitwise_and(mask, outer)
         outer[mask > 0] = 0
-    if defect == "marca":
-        start = center + [int(rng.integers(-8, 8)), -32]
-        cv2.line(mask, start, start + [int(rng.integers(5, 22)), 4], 255, int(rng.integers(1, 6)))
-        mask = cv2.bitwise_and(mask, outer)
-        metal[mask > 0] -= rng.uniform(18, 86)
+    elif defect == "marca":
+        metal[mask > 0] -= contrast
     if condition == "vacia":
         outer[:] = 0
     gray = np.where(outer > 0, metal, background)
@@ -88,7 +111,7 @@ def generate(out: Path, seed):
                     Sample(
                         path.resolve(),
                         label,
-                        f"S{identity:04}",
+                        f"G2-{seed}-S{identity:04}",
                         f"sint-{split}",
                         split,
                         mask_path,
