@@ -506,6 +506,9 @@
               r.thresholds.anomaly.map(num).join(" / "),
           ),
         );
+        for (const [key, name] of [["lot","Lote"],["session","Sesión"],["captured_at","Hora de captura"]]) {
+          if (r[key]) d.append(el("p", name + " · " + r[key]));
+        }
         c.append(d);
       }
       function refresh() {

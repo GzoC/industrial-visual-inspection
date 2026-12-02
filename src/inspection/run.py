@@ -1,7 +1,6 @@
 """Filas de trazabilidad y evidencia asociada a cada disparo."""
 
 import csv
-import json
 import os
 import platform
 import time
@@ -12,7 +11,9 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from .data import decode, digest, new_output, write_image
+from .contract import dumps
+from .data import decode, digest, pixel_hash, write_image
+from .publication import publish
 from .evaluation import summarize
 from .vision import decision, fuse, observe, project, scores
 
@@ -38,15 +39,18 @@ def mask_iou(path, obs, field, cutoff, image):
     return np.count_nonzero(truth & pred) / union if union else None
 
 
-def capture(sample, model, out, index, source):
+def capture(sample, model, out, index, source, inventory=None):
     meta, arrays = model
     r, limits = meta["recipe"], meta["thresholds"]
     stamp, tick = now(), time.perf_counter()
     try:
         raw = sample.path.read_bytes()
     except OSError:
-        raw = b""
+        raw = None
     image = decode(raw)
+    file_id = digest(raw) if raw is not None else ""
+    if inventory is not None and file_id != inventory[sample.path][0]:
+        raise ValueError(f"Archivo cambiado durante la evaluación: {sample.path}")
     decoded = time.perf_counter()
     obs = observe(image, r)
     measured = time.perf_counter()
@@ -86,7 +90,8 @@ def capture(sample, model, out, index, source):
         "schema": 1,
         "inspection_id": str(uuid.uuid4()),
         "capture": sample.path.name,
-        "sha256": digest(raw) if raw else "",
+        "sha256": file_id,
+        "pixel_sha256": pixel_hash(image),
         "piece": sample.piece,
         "lot": sample.lot,
         "session": sample.session,
@@ -151,44 +156,42 @@ def export(rows, out, summary):
         for row in rows:
             writer.writerow(
                 {
-                    k: json.dumps(v, ensure_ascii=False) if isinstance(v, (dict, bool)) else v
+                    k: dumps(v, ensure_ascii=False) if isinstance(v, (dict, bool)) else v
                     for k, v in row.items()
                 }
             )
     with (out / "events.jsonl").open("x", encoding="utf-8") as stream:
         for row in rows:
-            stream.write(json.dumps(row, ensure_ascii=False) + "\n")
-    (out / "summary.json").write_text(
-        json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
+            stream.write(dumps(row, ensure_ascii=False) + "\n")
+    (out / "summary.json").write_text(dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
     template = Path(__file__).with_name("report.html").read_text(encoding="utf-8")
-    payload = json.dumps({"rows": rows, "summary": summary}, ensure_ascii=False).replace("<", "\\u003c")
+    payload = dumps({"rows": rows, "summary": summary}, ensure_ascii=False).replace("<", "\\u003c")
     (out / "report.html").write_text(template.replace("__PAYLOAD__", payload), encoding="utf-8")
 
 
-def run_batch(samples, model, out, source, protected=()):
+def run_batch(samples, model, out, source, protected=(), inventory=None):
     if not samples:
         raise ValueError("Lote vacío")
     sources = [p for s in samples for p in (s.path, s.mask) if p]
-    out = new_output(out, sources, {p.parent for p in sources} | set(protected))
-    (out / "evidence").mkdir()
-    rows = [capture(sample, model, out, i, source) for i, sample in enumerate(samples)]
-    meta = model[0]
-    context = {
-        "source": source,
-        "hardware": platform.processor() or platform.machine(),
-        "machine": platform.machine(),
-        "os": platform.platform(),
-        "cpu_logical": os.cpu_count(),
-        "opencv": cv2.__version__,
-        "opencv_threads": cv2.getNumThreads(),
-        "recipe": meta["recipe"],
-        "model_id": meta["model_id"],
-        "thresholds": meta["thresholds"],
-        "fit": meta["fit"],
-        "group_by": meta["group_by"],
-        "seed": meta["seed"],
-    }
-    summary = summarize(rows, context)
-    export(rows, out, summary)
+    with publish(out, sources, {p.parent for p in sources} | set(protected)) as out:
+        (out / "evidence").mkdir()
+        rows = [capture(sample, model, out, i, source, inventory) for i, sample in enumerate(samples)]
+        meta = model[0]
+        context = {
+            "source": source,
+            "hardware": platform.processor() or platform.machine(),
+            "machine": platform.machine(),
+            "os": platform.platform(),
+            "cpu_logical": os.cpu_count(),
+            "opencv": cv2.__version__,
+            "opencv_threads": cv2.getNumThreads(),
+            "recipe": meta["recipe"],
+            "model_id": meta["model_id"],
+            "thresholds": meta["thresholds"],
+            "fit": meta["fit"],
+            "group_by": meta["group_by"],
+            "seed": meta["seed"],
+        }
+        summary = summarize(rows, context)
+        export(rows, out, summary)
     return summary

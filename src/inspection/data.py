@@ -4,6 +4,7 @@ import csv
 import hashlib
 import os
 import random
+import struct
 from dataclasses import asdict, dataclass, fields, replace
 from datetime import datetime
 from pathlib import Path
@@ -34,6 +35,56 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def pixel_hash(image):
+    """El decodificador de inferencia entrega BGR uint8; orden de filas C."""
+    if image is None:
+        return ""
+    h = hashlib.sha256(b"ivi:bgr8:v1" + struct.pack(">II", *image.shape[:2]))
+    h.update(np.ascontiguousarray(image).data)
+    return h.hexdigest()
+
+
+def annotation(path, shape, where):
+    try:
+        mask = decode(path.read_bytes(), cv2.IMREAD_GRAYSCALE)
+    except OSError as exc:
+        raise ValueError(f"{where}: máscara {path}: {exc}") from exc
+    if mask is None or shape != mask.shape:
+        raise ValueError(f"{where}: máscara ilegible o dimensiones incorrectas: {path}")
+    return mask
+
+
+def study_inventory(rows, group="", *, require_readable=False, check_masks=False):
+    """Comprueba el estudio entero antes de elegir una partición."""
+    check_splits(rows, group)
+    seen_bytes, seen_pixels, inventory = {}, {}, {}
+    for line, row in enumerate(rows, 2):
+        where = f"fila {line} ({row.split or 'sin bloque'}, {row.path})"
+        try:
+            raw = row.path.read_bytes()
+        except OSError as exc:
+            if require_readable:
+                raise ValueError(f"{where}: {exc}") from exc
+            raw = None
+        image = decode(raw)
+        if image is None and require_readable:
+            raise ValueError(f"{where}: archivo ilegible")
+        if row.mask and check_masks:
+            annotation(row.mask, image.shape[:2] if image is not None else None, where)
+        file_id = digest(raw) if raw is not None else ""
+        pixels = pixel_hash(image)
+        for fingerprint, seen, kind in (
+            (file_id, seen_bytes, "archivo"),
+            (pixels, seen_pixels, "píxeles"),
+        ):
+            if fingerprint:
+                if fingerprint in seen:
+                    raise ValueError(f"Fuga o duplicado de {kind}: {seen[fingerprint]} y {where}")
+                seen[fingerprint] = where
+        inventory[row.path] = (file_id, pixels)
+    return inventory
+
+
 def write_image(path, image):
     success, encoded = cv2.imencode(path.suffix, image)
     if not success:
@@ -62,15 +113,19 @@ def folder(path, label=""):
     return result
 
 
-def manifest(path):
+def manifest(path, *, operational=False):
     with path.open(encoding="utf-8-sig", newline="") as stream:
         reader = csv.DictReader(stream)
-        if not {"path", "label"} <= set(reader.fieldnames or []):
-            raise ValueError("El manifiesto requiere path y label")
+        required = {"path"} if operational else {"path", "label"}
+        if not required <= set(reader.fieldnames or []):
+            raise ValueError("El manifiesto requiere " + ", ".join(sorted(required)))
         result = []
         for line, row in enumerate(reader, 2):
             values = {field.name: (row.get(field.name) or "").strip() for field in fields(Sample)}
-            if not values["path"] or values["label"] not in LABELS:
+            if operational:
+                for field in ("label", "mask", "split", "defect", "condition"):
+                    values[field] = ""
+            if not values["path"] or (not operational and values["label"] not in LABELS):
                 raise ValueError(f"Ruta o etiqueta inválida en fila {line}")
             if values["split"] and values["split"] not in SPLITS:
                 raise ValueError(f"Partición inválida en fila {line}")
@@ -151,12 +206,19 @@ def fitting_rows(rows, group_by="", seed=1729):
     return selected
 
 
-def new_output(path, sources=(), input_dirs=()):
+def output_path(path, sources=(), input_dirs=()):
+    if path.is_symlink():
+        raise FileExistsError(f"El destino ya existe: {path}")
     path = path.resolve()
     if any(path.is_relative_to(d.resolve()) for d in input_dirs):
         raise ValueError("La salida debe estar fuera de las carpetas de entrada")
     if any(path == p.resolve() or p.resolve().is_relative_to(path) for p in sources if p):
         raise ValueError("La salida contiene originales")
+    return path
+
+
+def new_output(path, sources=(), input_dirs=()):
+    path = output_path(path, sources, input_dirs)
     path.mkdir(parents=True, exist_ok=False)
     return path
 

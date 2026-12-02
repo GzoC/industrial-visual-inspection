@@ -7,14 +7,16 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from .data import decode, digest, fitting_rows, new_output
+from .contract import dumps, validate_model, validate_recipe
+from .data import decode, digest, fitting_rows, pixel_hash, study_inventory
+from .publication import publish
 from .vision import geometry, observe, scores
 
-FORMAT = 1
+FORMAT = 2
 
 
 def model_id(meta, arrays):
-    h = hashlib.sha256(json.dumps(meta, ensure_ascii=True, sort_keys=True).encode())
+    h = hashlib.sha256(dumps(meta, ensure_ascii=True, sort_keys=True).encode())
     for key in sorted(arrays):
         a = arrays[key]
         h.update(f"{key}/{a.dtype}/{a.shape}".encode())
@@ -23,15 +25,17 @@ def model_id(meta, arrays):
 
 
 def train(rows, recipe, out, group_by="", seed=1729):
+    validate_recipe(recipe)
+    inventory = study_inventory(rows, group_by)
     rows = fitting_rows(rows, group_by, seed)
-    seen = {}
     records, observations = [], {"train": [], "cal": []}
     for row in rows:
         raw = row.path.read_bytes()
         sha = digest(raw)
-        if seen.setdefault(sha, row.split) != row.split:
-            raise ValueError("Fuga de contenido idéntico entre train y cal")
-        obs = observe(decode(raw), recipe)
+        image = decode(raw)
+        if sha != inventory[row.path][0]:
+            raise ValueError(f"Archivo cambiado durante el ajuste: {row.path}")
+        obs = observe(image, recipe)
         if obs.stop:
             raise ValueError(f"Conforme no utilizable {row.path.name}: {obs.stop[1]}")
         observations[row.split].append(obs)
@@ -39,6 +43,7 @@ def train(rows, recipe, out, group_by="", seed=1729):
             {
                 "file": row.path.name,
                 "sha256": sha,
+                "pixel_sha256": pixel_hash(image),
                 "split": row.split,
                 "piece": row.piece,
                 "lot": row.lot,
@@ -79,10 +84,11 @@ def train(rows, recipe, out, group_by="", seed=1729):
         "group_by": group_by,
         "seed": seed,
     }
+    validate_model(meta, arrays)
     meta["model_id"] = model_id(meta, arrays)
-    out = new_output(out, (r.path for r in rows), {r.path.parent for r in rows})
-    np.savez_compressed(out / "weights.npz", **arrays)
-    (out / "model.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    with publish(out, (r.path for r in rows), {r.path.parent for r in rows}) as dest:
+        np.savez_compressed(dest / "weights.npz", **arrays)
+        (dest / "model.json").write_text(dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
     return meta
 
 
@@ -90,16 +96,22 @@ def load(path: Path):
     meta = json.loads((path / "model.json").read_text(encoding="utf-8"))
     with np.load(path / "weights.npz", allow_pickle=False) as weights:
         arrays = dict(weights)
+    validate_model(meta, arrays)
     key = meta.pop("model_id")
-    if meta["format"] != FORMAT or model_id(meta, arrays) != key:
+    if meta["format"] not in (1, FORMAT) or model_id(meta, arrays) != key:
         raise ValueError("Modelo alterado o versión incompatible")
     meta["model_id"] = key
     return meta, arrays
 
 
-def independent(rows, meta):
+def independent(rows, meta, inventory=None):
+    if meta["format"] < 2:
+        raise ValueError("Modelo anterior sin huellas de píxeles: vuelva a entrenar para evaluar")
+    if inventory is None:
+        inventory = study_inventory(rows, meta["group_by"])
     fit = meta["fit"]
     used = {r["sha256"] for r in fit}
+    used_pixels = {r["pixel_sha256"] for r in fit}
     for field in filter(None, ("piece", meta["group_by"])):
         known = {r[field] for r in fit if r[field]}
         if any(getattr(r, field) in known for r in rows):
@@ -107,5 +119,6 @@ def independent(rows, meta):
         if field == meta["group_by"] and any(not getattr(r, field) for r in rows):
             raise ValueError(f"Falta el grupo reservado {field} en evaluación")
     for row in rows:
-        if row.path.is_file() and digest(row.path.read_bytes()) in used:
+        sha, pixels = inventory[row.path]
+        if sha in used or pixels in used_pixels:
             raise ValueError("Fuga: la captura evaluada coincide con entrenamiento/calibración")

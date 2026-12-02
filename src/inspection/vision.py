@@ -7,27 +7,15 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from .contract import FEATURES, validate_recipe
+
 ACCEPT, REJECT, REVIEW, INVALID = "ACEPTADA", "RECHAZADA", "REVISAR", "CAPTURA_INVALIDA"
 STATES = [ACCEPT, REJECT, REVIEW, INVALID]
-FEATURES = ["area_px2", "hole_ratio", "solidity"]
 
 
 def read_recipe(path=None):
     recipe = json.loads((path or Path(__file__).with_name("nut.json")).read_text(encoding="utf-8"))
-    n, p = recipe["resolution"], recipe["patch_px"]
-    x0, y0, x1, y1 = recipe["roi"]
-    if not (0 <= x0 < x1 <= 1 and 0 <= y0 < y1 <= 1):
-        raise ValueError("ROI normalizada inválida")
-    if not (32 <= n <= 1024 and 2 <= p <= n // 4 and n % p == 0):
-        raise ValueError("Resolución o tamaño de parche inválido")
-    if recipe["polarity"] not in {"bright", "dark"}:
-        raise ValueError("polarity requiere bright o dark")
-    for key in ("anomaly_quantiles", "geometry_quantiles"):
-        lo, hi = recipe[key]
-        if not 0 < lo < hi <= 1:
-            raise ValueError("Cuantiles de calibración inválidos")
-    if recipe["reject_margin"] <= 1 or min(recipe["geometry_scale_floor"]) <= 0:
-        raise ValueError("Margen o escala de referencia inválidos")
+    validate_recipe(recipe)
     return recipe
 
 

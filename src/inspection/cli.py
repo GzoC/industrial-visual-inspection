@@ -1,13 +1,13 @@
 """Comandos públicos de la estación."""
 
 import argparse
-import json
 import sys
 from pathlib import Path
 
 import cv2
 
-from .data import check_splits, decode, digest, folder, manifest, mvtec, new_output, write_manifest
+from .contract import dumps
+from .data import study_inventory, folder, manifest, mvtec, new_output, write_manifest
 from .model import independent, load, train
 from .run import run_batch
 from .synthetic import generate
@@ -36,7 +36,9 @@ def parser():
         sub.add_argument("--model", type=Path, required=True)
         sub.add_argument("--out", type=Path, required=True)
         if name == "inspect":
-            sub.add_argument("--input", type=Path, required=True)
+            inputs = sub.add_mutually_exclusive_group(required=True)
+            inputs.add_argument("--input", type=Path)
+            inputs.add_argument("--manifest", type=Path)
         else:
             sub.add_argument("--manifest", type=Path, required=True)
             sub.add_argument("--split", choices=["test", "shift"], default="test")
@@ -47,32 +49,15 @@ def parser():
 
 
 def validate(rows, group):
-    check_splits(rows, group)
-    seen, problems = {}, []
-    for r in rows:
-        try:
-            raw = r.path.read_bytes()
-            image = decode(raw)
-            if image is None:
-                raise ValueError("archivo ilegible")
-            if r.mask:
-                mask = decode(r.mask.read_bytes(), cv2.IMREAD_GRAYSCALE)
-                if mask is None or mask.shape != image.shape[:2]:
-                    raise ValueError("máscara ilegible o tamaño incorrecto")
-            if seen.setdefault(digest(raw), r.split) != r.split:
-                raise ValueError("contenido idéntico en dos particiones")
-        except (OSError, ValueError) as exc:
-            problems.append(f"{r.path.name}: {exc}")
-    if problems:
-        raise ValueError("\n".join(problems))
+    study_inventory(rows, group, require_readable=True, check_masks=True)
     print(f"{len(rows)} capturas verificadas")
 
 
 def evaluate(rows, model, out, split, source, model_dir):
-    check_splits(rows, model[0]["group_by"])
+    inventory = study_inventory(rows, model[0]["group_by"], check_masks=True)
+    independent([r for r in rows if r.split not in {"train", "cal"}], model[0], inventory)
     selected = [r for r in rows if r.split == split] if any(r.split for r in rows) else rows
-    independent(selected, model[0])
-    return run_batch(selected, model, out, source, [model_dir])
+    return run_batch(selected, model, out, source, [model_dir], inventory=inventory)
 
 
 def execute(args):
@@ -98,7 +83,7 @@ def execute(args):
             "alignment": "solo traslacion",
             "status": "receta inicial, verificar con train/good",
         }
-        (out / "recipe.json").write_text(json.dumps(recipe, indent=2), encoding="utf-8")
+        (out / "recipe.json").write_text(dumps(recipe, indent=2), encoding="utf-8")
         print(out / "manifest.csv")
         return
     if args.command in {"validate-data", "train"}:
@@ -111,7 +96,9 @@ def execute(args):
         return
     model = load(args.model)
     if args.command == "inspect":
-        run_batch(folder(args.input), model, args.out, "Carpeta sin etiquetas", [args.model])
+        rows = manifest(args.manifest, operational=True) if args.manifest else folder(args.input)
+        source = "Manifiesto de producción" if args.manifest else "Carpeta sin etiquetas"
+        run_batch(rows, model, args.out, source, [args.model])
     else:
         evaluate(
             manifest(args.manifest), model, args.out, args.split, "Manifiesto etiquetado", args.model
